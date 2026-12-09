@@ -30,8 +30,8 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE: /${{ github.event.repository.name }}/
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://zieatlavvwggdxdshsfi.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_6r8xKca3wXqZhzekYT1lzA_wzB1meCO' }}
       # GitHub Pages has no rewrites: serve the app for unknown paths too.
       - run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
