@@ -1,4 +1,5 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useAuth } from './auth'
 import { useI18n } from './i18n'
 import { isConfigured, supabase } from './supabase'
@@ -8,9 +9,17 @@ import RecipeView from './pages/RecipeView'
 import RecipeEdit from './pages/RecipeEdit'
 import ProfilePage from './pages/Profile'
 
+// Invite, recovery and email-link sign-ins should land on Profile so the user can set a password.
+const cameFromEmailLink = /type=(invite|recovery|magiclink)/.test(window.location.hash)
+
 export default function App() {
   const { session, loading } = useAuth()
   const { t } = useI18n()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (session && cameFromEmailLink) navigate('/profile', { replace: true })
+  }, [session, navigate])
 
   if (!isConfigured) return <main className="page narrow"><p className="notice">{t.notConfigured}</p></main>
   if (loading) return <main className="page narrow"><p className="muted">{t.loading}</p></main>

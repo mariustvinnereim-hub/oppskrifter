@@ -22,7 +22,7 @@ Uses fake data stored in the browser.
 4. Authentication → URL Configuration: set Site URL to the deployed address.
 5. Authentication → Users → **Invite user** for each family member. They click the email link, land on Profile, and set a password.
 6. Copy `.env.example` to `.env` with the project URL and anon key (Project Settings → API).
-7. Hosting: `npm run build` and upload the contents of `dist/` (including `.htaccess`) to `public_html` on Hostinger. On Vercel instead, import the repo and add the env variables; `vercel.json` handles routes.
+7. Hosting: pushes to `main` deploy to GitHub Pages via `.github/workflows/deploy.yml`. Set repo variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Settings → Secrets and variables → Actions → Variables) and set Pages source to "GitHub Actions". For Apache hosts such as Hostinger, `npm run build` and upload `dist/` (includes `.htaccess`).
 
 ## Develop
 ```

@@ -22,7 +22,7 @@ export default function Login() {
     } else {
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/profile` },
+        options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}profile` },
       })
       if (error) setError(error.message)
       else setInfo(t.linkSent)
