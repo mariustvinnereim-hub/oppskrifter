@@ -3,6 +3,7 @@ import { supabase } from '../supabase'
 import { useAuth } from '../auth'
 import { useI18n, type Lang } from '../i18n'
 import ServingsStepper from '../components/ServingsStepper'
+import { applyTheme, getTheme, THEMES, type ThemeId } from '../theme'
 
 export default function ProfilePage() {
   const { t, lang, setLang } = useI18n()
@@ -12,6 +13,12 @@ export default function ProfilePage() {
   const [msg, setMsg] = useState('')
   const [password, setPassword] = useState('')
   const [pwMsg, setPwMsg] = useState('')
+  const [theme, setTheme] = useState<ThemeId>(getTheme)
+
+  function pickTheme(id: ThemeId) {
+    setTheme(id)
+    applyTheme(id)
+  }
 
   useEffect(() => {
     if (profile) {
@@ -59,6 +66,19 @@ export default function ProfilePage() {
         {msg && <p className="notice">{msg}</p>}
         <button className="primary">{t.save}</button>
       </form>
+
+      <div className="field">
+        <span className="label">{t.theme}</span>
+        <div className="themes">
+          {THEMES.map((th) => (
+            <button key={th.id} type="button" className="theme-option" aria-pressed={theme === th.id} onClick={() => pickTheme(th.id)}>
+              <span className="swatch">{th.colors.map((c) => <span key={c} style={{ background: c }} />)}</span>
+              {t.themes[th.id]}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">{t.themeHelp}</p>
+      </div>
 
       <form onSubmit={changePassword} className="stack">
         <label>

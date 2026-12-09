@@ -17,7 +17,7 @@
   background: var(--bg);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]), :root[data-theme='system'] {
     --bg: #161615;
     --surface: #1f1f1d;
     --text: #ececea;
@@ -27,6 +27,44 @@
     --accent-text: #0f1f17;
     --danger: #ff8a80;
   }
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #161615;
+  --surface: #1f1f1d;
+  --text: #ececea;
+  --muted: #a3a39d;
+  --border: #34342f;
+  --accent: #6fbf94;
+  --accent-text: #0f1f17;
+  --danger: #ff8a80;
+}
+/* Palettes inspired by common "sage & terracotta", "ocean", "Scandinavian" and "cozy campfire" combinations. */
+:root[data-theme='sage'] {
+  color-scheme: light;
+  --bg: #f3f5ef; --surface: #ffffff; --text: #2c3a2e; --muted: #66756a;
+  --border: #dbe2d3; --accent: #4f7356; --accent-text: #ffffff; --danger: #a8322a;
+}
+:root[data-theme='terracotta'] {
+  color-scheme: light;
+  --bg: #faf4ee; --surface: #fffaf5; --text: #3b2a22; --muted: #85695a;
+  --border: #ecdccf; --accent: #b4532f; --accent-text: #ffffff; --danger: #a12622;
+}
+:root[data-theme='ocean'] {
+  color-scheme: light;
+  --bg: #f2f7fa; --surface: #ffffff; --text: #13293d; --muted: #5b7083;
+  --border: #d6e3ec; --accent: #1b6e8f; --accent-text: #ffffff; --danger: #b3261e;
+}
+:root[data-theme='aurora'] {
+  color-scheme: dark;
+  --bg: #0f1a24; --surface: #162432; --text: #e6f0f2; --muted: #93a7b3;
+  --border: #24384a; --accent: #5fd3a6; --accent-text: #0b1a14; --danger: #ff8a80;
+}
+:root[data-theme='campfire'] {
+  color-scheme: dark;
+  --bg: #1e1714; --surface: #2a201b; --text: #f3e7dc; --muted: #b59c8a;
+  --border: #3d2f27; --accent: #e8915a; --accent-text: #24150c; --danger: #ff8a80;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -141,3 +179,9 @@ fieldset > button { align-self: flex-start; }
   .step-row .row-actions { grid-column: 2; justify-content: flex-end; }
   .ingredients li { grid-template-columns: 5.5rem 1fr; }
 }
+
+.themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.5rem; }
+.theme-option { flex-direction: column; align-items: stretch; gap: 0.4rem; padding: 0.5rem; font-weight: 400; }
+.theme-option[aria-pressed='true'] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.swatch { display: flex; height: 1.6rem; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+.swatch span { flex: 1; }
