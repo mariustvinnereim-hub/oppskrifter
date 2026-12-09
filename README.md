@@ -22,7 +22,7 @@ Uses fake data stored in the browser.
 4. Authentication → URL Configuration: set Site URL to the deployed address.
 5. Authentication → Users → **Invite user** for each family member. They click the email link, land on Profile, and set a password.
 6. Copy `.env.example` to `.env` with the project URL and anon key (Project Settings → API).
-7. Deploy to Vercel: import the repository, add the same three env variables. `vercel.json` handles page routes.
+7. Hosting: `npm run build` and upload the contents of `dist/` (including `.htaccess`) to `public_html` on Hostinger. On Vercel instead, import the repo and add the env variables; `vercel.json` handles routes.
 
 ## Develop
 ```
