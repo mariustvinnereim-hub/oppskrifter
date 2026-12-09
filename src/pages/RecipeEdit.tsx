@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { imageUrl, IMAGE_BUCKET, supabase } from '../supabase'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
-import { formatAmount, normalizeTag, parseAmount } from '../format'
+import { clampServings, formatAmount, normalizeTag, parseAmount, parseIngredientLine } from '../format'
 import { resizeImage } from '../image'
 import ServingsStepper from '../components/ServingsStepper'
 import type { Recipe } from '../types'
@@ -39,6 +39,12 @@ export default function RecipeEdit() {
   const [removeImage, setRemoveImage] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
   const [knownTags, setKnownTags] = useState<string[]>([])
+  const [prep, setPrep] = useState('')
+  const [cook, setCook] = useState('')
+  const [sourceUrl, setSourceUrl] = useState<string | null>(null)
+  const [importUrl, setImportUrl] = useState('')
+  const [importMsg, setImportMsg] = useState('')
+  const [importing, setImporting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -58,6 +64,9 @@ export default function RecipeEdit() {
       setIngs(r.ingredients.length ? r.ingredients.map((x) => ({ amount: formatAmount(x.amount, locale), unit: x.unit, name: x.name })) : [emptyIng()])
       setSteps(r.steps.length ? r.steps : [''])
       setImagePath(r.image_path)
+      setPrep(r.prep_minutes ? String(r.prep_minutes) : '')
+      setCook(r.cook_minutes ? String(r.cook_minutes) : '')
+      setSourceUrl(r.source_url)
       setLoaded(true)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,6 +94,37 @@ export default function RecipeEdit() {
     }
   }
 
+  async function importRecipe() {
+    setImporting(true)
+    setImportMsg('')
+    const { data, error } = await supabase.functions.invoke('import-recipe', { body: { url: importUrl.trim() } })
+    setImporting(false)
+    if (error || !data || data.error) {
+      let detail = data?.error ?? error?.message ?? ''
+      try {
+        const ctx = (error as { context?: Response })?.context
+        if (ctx?.status === 404) detail = t.importNotSetUp
+        else if (ctx) detail = (await ctx.json()).error ?? detail
+      } catch { /* keep detail */ }
+      return setImportMsg(detail || t.importNotSetUp)
+    }
+    if (data.name) setName(data.name)
+    if (data.servings) setServings(clampServings(data.servings))
+    setPrep(data.prep_minutes ? String(data.prep_minutes) : '')
+    setCook(data.cook_minutes ? String(data.cook_minutes) : '')
+    const lines: string[] = data.ingredients ?? []
+    setIngs(lines.length ? lines.map((l) => { const p = parseIngredientLine(l); return { amount: formatAmount(p.amount, locale), unit: p.unit, name: p.name } }) : [emptyIng()])
+    setSteps(data.steps?.length ? data.steps : [''])
+    setTags([...new Set([...tags, ...((data.tags ?? []) as string[]).map(normalizeTag)])].filter(Boolean))
+    setSourceUrl(data.source_url)
+    if (data.image) {
+      const blob = await (await fetch(data.image)).blob()
+      setNewImage(new File([blob], 'import', { type: blob.type }))
+      setRemoveImage(false)
+    }
+    setImportMsg(t.importDone)
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
@@ -109,6 +149,9 @@ export default function RecipeEdit() {
           .map((x) => ({ amount: parseAmount(x.amount), unit: x.unit.trim(), name: x.name.trim() })),
         steps: steps.map((s) => s.trim()).filter(Boolean),
         image_path: path,
+        prep_minutes: prep ? Math.max(0, Math.round(Number(prep))) || null : null,
+        cook_minutes: cook ? Math.max(0, Math.round(Number(cook))) || null : null,
+        source_url: sourceUrl,
       }
       const res = isNew ? await supabase.from('recipes').insert(row) : await supabase.from('recipes').update(row).eq('id', recipeId)
       if (res.error) throw res.error
@@ -126,6 +169,16 @@ export default function RecipeEdit() {
 
   return (
     <main className="page narrow">
+      {isNew && (
+        <div className="import field">
+          <label htmlFor="import-url" className="label">{t.importFromLink}</label>
+          <div className="row gap">
+            <input id="import-url" type="url" placeholder={t.importPlaceholder} value={importUrl} onChange={(e) => setImportUrl(e.target.value)} />
+            <button type="button" disabled={!importUrl.trim() || importing} onClick={importRecipe}>{importing ? t.importing : t.importFromLink.split(' ')[0]}</button>
+          </div>
+          {importMsg && <p className={importMsg === t.importDone ? 'notice' : 'error'}>{importMsg}</p>}
+        </div>
+      )}
       <form onSubmit={save} className="stack editor">
         <label>
           {t.name}
@@ -162,6 +215,17 @@ export default function RecipeEdit() {
           <label htmlFor="servings" className="label">{t.servings}</label>
           <ServingsStepper id="servings" value={servings} onChange={setServings} />
           <p className="muted small">{t.baseServingsHelp}</p>
+        </div>
+
+        <div className="row gap wrap times-edit">
+          <label>
+            {t.prepTime}
+            <input type="number" inputMode="numeric" min={0} value={prep} onChange={(e) => setPrep(e.target.value)} />
+          </label>
+          <label>
+            {t.cookTime}
+            <input type="number" inputMode="numeric" min={0} value={cook} onChange={(e) => setCook(e.target.value)} />
+          </label>
         </div>
 
         <fieldset>

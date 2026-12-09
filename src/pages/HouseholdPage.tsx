@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { supabase } from '../supabase'
+import { useAuth } from '../auth'
+import { useI18n } from '../i18n'
+import type { Household, Profile } from '../types'
+
+export default function HouseholdPage() {
+  const { id } = useParams()
+  const { t } = useI18n()
+  const { session } = useAuth()
+  const me = session!.user.id
+  const navigate = useNavigate()
+  const [household, setHousehold] = useState<Household | null | undefined>(undefined)
+  const [memberIds, setMemberIds] = useState<string[]>([])
+  const [users, setUsers] = useState<Profile[]>([])
+  const [pick, setPick] = useState('')
+  const [error, setError] = useState('')
+
+  async function load() {
+    const [h, m, u] = await Promise.all([
+      supabase.from('households').select('*').eq('id', id!).maybeSingle(),
+      supabase.from('household_members').select('user_id').eq('household_id', id!),
+      supabase.from('profiles').select('id, display_name, default_servings').order('display_name'),
+    ])
+    setHousehold(h.data as Household | null)
+    setMemberIds((m.data ?? []).map((x: { user_id: string }) => x.user_id))
+    setUsers((u.data as Profile[]) ?? [])
+  }
+
+  useEffect(() => {
+    load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id])
+
+  async function run(p: PromiseLike<{ error: { message: string } | null }>) {
+    const res = await p
+    if (res.error) setError(res.error.message)
+    else load()
+    return !res.error
+  }
+
+  if (household === undefined) return <main className="page narrow"><p className="muted">{t.loading}</p></main>
+  if (household === null) return <main className="page narrow"><p>{t.notFound}</p><Link to="/lists">← {t.lists}</Link></main>
+
+  const isOwner = household.owner_id === me
+  const nameOf = (uid: string) => users.find((u) => u.id === uid)?.display_name ?? '?'
+  const candidates = users.filter((u) => !memberIds.includes(u.id))
+
+  return (
+    <main className="page narrow stack">
+      <Link to="/lists" className="muted">← {t.lists}</Link>
+      <div>
+        <h1>{household.name}</h1>
+        <p className="muted small">{t.household} · {t.owner}: {nameOf(household.owner_id)}</p>
+      </div>
+      {error && <p className="error">{error}</p>}
+
+      <section className="panel stack">
+        <h2>{t.members}</h2>
+        <ul className="members">
+          {memberIds.map((uid) => (
+            <li key={uid} className="row between gap wrap">
+              <span>{nameOf(uid)}{uid === household.owner_id && <span className="badge">{t.owner}</span>}</span>
+              <span className="row gap">
+                {isOwner && uid !== me && (
+                  <>
+                    <button className="small-btn" onClick={() => confirm(`${t.makeOwner}: ${nameOf(uid)}?`) && run(supabase.from('households').update({ owner_id: uid }).eq('id', household.id))}>{t.makeOwner}</button>
+                    <button className="small-btn danger" onClick={() => confirm(t.confirmRemoveMember) && run(supabase.from('household_members').delete().eq('household_id', household.id).eq('user_id', uid))}>{t.remove}</button>
+                  </>
+                )}
+                {!isOwner && uid === me && (
+                  <button className="small-btn danger" onClick={async () => confirm(t.confirmLeave) && (await run(supabase.from('household_members').delete().eq('household_id', household.id).eq('user_id', me))) && navigate('/lists')}>{t.leave}</button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {isOwner && candidates.length > 0 && (
+          <div className="row gap">
+            <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t.chooseUser}>
+              <option value="">{t.chooseUser}</option>
+              {candidates.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
+            </select>
+            <button disabled={!pick} onClick={() => run(supabase.from('household_members').insert({ household_id: household.id, user_id: pick })).then(() => setPick(''))}>+ {t.addMember}</button>
+          </div>
+        )}
+      </section>
+
+      {isOwner && (
+        <section className="panel stack">
+          <button onClick={async () => {
+            const name = prompt(t.householdName, household.name)?.trim()
+            if (name) run(supabase.from('households').update({ name }).eq('id', household.id))
+          }}>{t.rename}</button>
+          <button className="danger" onClick={async () => confirm(t.confirmDeleteHousehold) && (await run(supabase.from('households').delete().eq('id', household.id))) && navigate('/lists')}>{t.delete}</button>
+        </section>
+      )}
+    </main>
+  )
+}

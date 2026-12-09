@@ -33,3 +33,38 @@ export function scaleAmount(amount: number | null, from: number, to: number): nu
 export function normalizeTag(tag: string): string {
   return tag.trim().toLowerCase().replace(/\s+/g, ' ')
 }
+
+const UNICODE_FRACTIONS: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 }
+const UNITS = [
+  'dl', 'l', 'ml', 'cl', 'g', 'kg', 'ss', 'ts', 'krm', 'stk', 'stk.', 'klype', 'boks', 'bokser', 'pk', 'pk.', 'pakke', 'pakker',
+  'fedd', 'neve', 'never', 'skive', 'skiver', 'bunt', 'beger', 'glass', 'flaske', 'pose', 'poser', 'kopp', 'kopper',
+  'cup', 'cups', 'tbsp', 'tsp', 'oz', 'lb', 'pinch', 'can', 'cans', 'clove', 'cloves',
+]
+
+/** Split "2 ½ dl lettmelk" into amount, unit and name. */
+export function parseIngredientLine(line: string): { amount: number | null; unit: string; name: string } {
+  let rest = line.trim().replace(/\s+/g, ' ')
+  let amount: number | null = null
+  const num = rest.match(/^(\d+(?:[.,]\d+)?)?\s*([½⅓⅔¼¾⅛])?(?:\s*(?:-|–)\s*\d+(?:[.,]\d+)?)?(?:\s*\/\s*(\d+))?/)
+  if (num && (num[1] || num[2])) {
+    let n = num[1] ? Number(num[1].replace(',', '.')) : 0
+    if (num[3] && num[1]) n = n / Number(num[3])
+    if (num[2]) n += UNICODE_FRACTIONS[num[2]]
+    amount = n
+    rest = rest.slice(num[0].length).trim()
+  }
+  let unit = ''
+  const word = rest.split(' ')[0]?.toLowerCase()
+  if (amount !== null && word && UNITS.includes(word)) {
+    unit = word.replace(/\.$/, '')
+    rest = rest.slice(word.length).trim()
+  }
+  return { amount, unit, name: rest }
+}
+
+export function formatMinutes(min: number | null | undefined): string {
+  if (!min) return ''
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return h ? (m ? `${h} t ${m} min` : `${h} t`) : `${m} min`
+}

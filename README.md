@@ -6,6 +6,9 @@ A family recipe app (shopping lists to come). React + Vite frontend, Supabase fo
 - Sign in with email and password (invite only), or a one-time email link.
 - Recipe overview: your own recipes by default, or everyone's, filtered by search, user and tags.
 - Recipe page: image, tags, servings scaler (1–99) above the ingredients, numbered procedure.
+- Shopping lists in households: the household owner adds members; every member sees the household's lists live. List and household ownership can be handed over.
+- Add a recipe's ingredients (scaled) to a list; same items are merged.
+- Import recipes from links (schema.org data, e.g. matprat.no), favourites and ratings, prep/cook time filter, cooking mode with screen kept on, copy others' recipes, print, read-only share links.
 - Profile: display name, default servings (starts at 6, used to scale recipes and for new recipes), language (Norsk/English), password.
 
 ## Preview without a backend
@@ -17,7 +20,8 @@ Uses fake data stored in the browser.
 
 ## Setup
 1. Create a free project at https://supabase.com.
-2. SQL Editor → paste `supabase/schema.sql` → Run.
+2. SQL Editor → run each file in `supabase/migrations/` in order (001, 002, …).
+   Edge Functions → Deploy a new function → Via editor → name it `import-recipe`, paste `supabase/functions/import-recipe/index.ts`, deploy (keep JWT verification on).
 3. Authentication → Sign In / Providers → Email: turn **off** "Allow new users to sign up" so only invited people can join.
 4. Authentication → URL Configuration: set Site URL to the deployed address.
 5. Authentication → Users → **Invite user** for each family member. They click the email link, land on Profile, and set a password.

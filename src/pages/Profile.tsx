@@ -88,6 +88,8 @@ export default function ProfilePage() {
         {pwMsg && <p className="notice">{pwMsg}</p>}
         <button>{t.changePassword}</button>
       </form>
+
+      <button className="danger" onClick={() => supabase.auth.signOut()}>{t.signOut}</button>
     </main>
   )
 }
