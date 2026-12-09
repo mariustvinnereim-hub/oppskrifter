@@ -55,6 +55,12 @@ drop trigger if exists recipes_touch on public.recipes;
 create trigger recipes_touch before update on public.recipes
   for each row execute function public.touch_updated_at();
 
+-- Table privileges. Newer Supabase projects no longer grant these by default;
+-- row level security below still decides which rows each user can touch.
+grant usage on schema public to authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.recipes to authenticated;
+
 -- Row level security: every signed-in family member can read everything,
 -- but only change their own profile and recipes.
 alter table public.profiles enable row level security;
