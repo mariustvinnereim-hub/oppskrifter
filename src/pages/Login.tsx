@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { supabase } from '../supabase'
+import { getRememberMe, setRememberMe, supabase } from '../supabase'
 import { useI18n } from '../i18n'
 
 export default function Login() {
@@ -10,12 +10,14 @@ export default function Login() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  const [remember, setRemember] = useState(getRememberMe)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
     setInfo('')
     setBusy(true)
+    setRememberMe(remember)
     if (mode === 'password') {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) setError(error.message)
@@ -44,6 +46,10 @@ export default function Login() {
             <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
         )}
+        <label className="check">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          {t.rememberMe}
+        </label>
         {error && <p className="error">{error}</p>}
         {info && <p className="notice">{info}</p>}
         <button className="primary" disabled={busy}>{mode === 'password' ? t.signIn : t.sendLink}</button>

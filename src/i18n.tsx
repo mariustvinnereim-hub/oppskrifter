@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 
 const en = {
   lists: 'Shopping',
+  rememberMe: 'Remember me on this device',
   shoppingLists: 'Shopping lists',
   defaultList: 'Default shopping list',
   defaultListHelp: 'Opens on the Shopping page and is preselected when you add ingredients from a recipe.',
@@ -149,6 +150,7 @@ type Dict = typeof en
 
 const no: Dict = {
   lists: 'Handlelister',
+  rememberMe: 'Husk meg på denne enheten',
   shoppingLists: 'Handlelister',
   defaultList: 'Standard handleliste',
   defaultListHelp: 'Åpnes på Handlelister-siden og er forhåndsvalgt når du legger til ingredienser fra en oppskrift.',

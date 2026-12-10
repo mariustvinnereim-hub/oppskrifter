@@ -271,3 +271,5 @@ fieldset { min-width: 0; }
 .list-head select { font-weight: 600; font-size: 1.05rem; }
 .new-list { padding: 0.75rem; border: 1px dashed var(--border); border-radius: var(--radius); }
 .list-head p a { text-decoration: underline; }
+.check { flex-direction: row; align-items: center; gap: 0.6rem; font-weight: 400; cursor: pointer; }
+.check input { width: 1.2rem; height: 1.2rem; min-height: 0; accent-color: var(--accent); }
