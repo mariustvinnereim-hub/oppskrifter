@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useAuth } from '../auth'
@@ -16,6 +16,9 @@ export default function HouseholdPage() {
   const [users, setUsers] = useState<Profile[]>([])
   const [pick, setPick] = useState('')
   const [error, setError] = useState('')
+  const [email, setEmail] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [addMsg, setAddMsg] = useState('')
 
   async function load() {
     const [h, m, u] = await Promise.all([
@@ -38,6 +41,28 @@ export default function HouseholdPage() {
     if (res.error) setError(res.error.message)
     else load()
     return !res.error
+  }
+
+  async function addByEmail(e: FormEvent) {
+    e.preventDefault()
+    setAdding(true)
+    setAddMsg('')
+    const { data, error } = await supabase.functions.invoke('add-member', {
+      body: { householdId: id, email: email.trim(), redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}` },
+    })
+    setAdding(false)
+    if (error || data?.error) {
+      let detail = data?.error ?? error?.message ?? ''
+      try {
+        const ctx = (error as { context?: Response })?.context
+        if (ctx?.status === 404) detail = t.addMemberNotSetUp
+        else if (ctx) detail = (await ctx.json()).error ?? detail
+      } catch { /* keep detail */ }
+      return setAddMsg(detail || t.addMemberNotSetUp)
+    }
+    setAddMsg(data.status === 'invited' ? t.memberInvited : t.memberAdded)
+    setEmail('')
+    load()
   }
 
   if (household === undefined) return <main className="page narrow"><p className="muted">{t.loading}</p></main>
@@ -76,16 +101,33 @@ export default function HouseholdPage() {
             </li>
           ))}
         </ul>
-        {isOwner && candidates.length > 0 && (
-          <div className="row gap">
-            <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t.chooseUser}>
-              <option value="">{t.chooseUser}</option>
-              {candidates.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
-            </select>
-            <button disabled={!pick} onClick={() => run(supabase.from('household_members').insert({ household_id: household.id, user_id: pick })).then(() => setPick(''))}>+ {t.addMember}</button>
-          </div>
-        )}
       </section>
+
+      {isOwner && (
+        <section className="panel stack">
+          <h2>{t.addMember}</h2>
+          {candidates.length > 0 && (
+            <div className="row gap">
+              <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t.chooseUser}>
+                <option value="">{t.chooseUser}</option>
+                {candidates.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}
+              </select>
+              <button disabled={!pick} onClick={() => run(supabase.from('household_members').insert({ household_id: household.id, user_id: pick })).then(() => setPick(''))}>{t.add}</button>
+            </div>
+          )}
+          <form className="stack" onSubmit={addByEmail}>
+            <label>
+              {t.addByEmail}
+              <div className="row gap">
+                <input type="email" required placeholder={t.email} value={email} onChange={(e) => setEmail(e.target.value)} />
+                <button disabled={adding}>{adding ? t.saving : t.add}</button>
+              </div>
+            </label>
+            <p className="muted small">{t.addByEmailHelp}</p>
+            {addMsg && <p className="notice">{addMsg}</p>}
+          </form>
+        </section>
+      )}
 
       {isOwner && (
         <section className="panel stack">

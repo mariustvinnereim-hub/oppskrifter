@@ -2,6 +2,11 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 
 const en = {
   lists: 'Shopping',
+  addByEmail: 'Add by email',
+  addByEmailHelp: 'Existing users are added right away. New people get an invitation email and join the household when they sign in.',
+  memberAdded: 'Added to the household.',
+  memberInvited: 'Invitation sent. They are already in the household.',
+  addMemberNotSetUp: 'Adding by email is not set up yet (the add-member function is missing in Supabase).',
   rememberMe: 'Remember me on this device',
   shoppingLists: 'Shopping lists',
   defaultList: 'Default shopping list',
@@ -150,6 +155,11 @@ type Dict = typeof en
 
 const no: Dict = {
   lists: 'Handlelister',
+  addByEmail: 'Legg til med e-post',
+  addByEmailHelp: 'Eksisterende brukere legges til med en gang. Nye personer får en invitasjon på e-post og er med i husstanden når de logger inn.',
+  memberAdded: 'Lagt til i husstanden.',
+  memberInvited: 'Invitasjon sendt. Personen er allerede med i husstanden.',
+  addMemberNotSetUp: 'Legge til med e-post er ikke satt opp ennå (funksjonen add-member mangler i Supabase).',
   rememberMe: 'Husk meg på denne enheten',
   shoppingLists: 'Handlelister',
   defaultList: 'Standard handleliste',
