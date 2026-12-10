@@ -3,6 +3,8 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 const en = {
   lists: 'Shopping',
   plan: 'Week plan',
+  confirmRemoveRecipe: 'Remove all ingredients from «{name}» from the list?',
+  removeRecipeItems: 'Remove all ingredients from this recipe',
   week: 'Week',
   thisWeek: 'This week',
   prevWeek: 'Previous week',
@@ -180,6 +182,8 @@ type Dict = typeof en
 const no: Dict = {
   lists: 'Handlelister',
   plan: 'Ukemeny',
+  confirmRemoveRecipe: 'Fjerne alle ingrediensene fra «{name}» fra listen?',
+  removeRecipeItems: 'Fjern alle ingrediensene fra denne oppskriften',
   week: 'Uke',
   thisWeek: 'Denne uka',
   prevWeek: 'Forrige uke',
