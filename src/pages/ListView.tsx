@@ -88,6 +88,13 @@ export default function ListView() {
     await supabase.from('shopping_items').delete().eq('id', item.id)
   }
 
+  async function removeRecipe(recipeId: string, name: string) {
+    if (!confirm(t.confirmRemoveRecipe.replace('{name}', name))) return
+    setItems(items.filter((i) => i.recipe_id !== recipeId))
+    const res = await supabase.from('shopping_items').delete().eq('list_id', id!).eq('recipe_id', recipeId)
+    if (res.error) setError(errorText(res.error))
+  }
+
   async function clearChecked() {
     setItems(items.filter((i) => !i.checked))
     await supabase.from('shopping_items').delete().eq('list_id', id!).eq('checked', true)
@@ -101,7 +108,12 @@ export default function ListView() {
   const done = items.filter((i) => i.checked)
   const ownerName = members.find((m) => m.id === list.owner_id)?.display_name
 
-  const row = (item: ShoppingItem) => (
+  // Unticked items from a recipe are shown together in a box with the recipe's name.
+  const loose = open.filter((i) => !i.recipe_id || !recipeNames.has(i.recipe_id))
+  const groups = new Map<string, ShoppingItem[]>()
+  for (const i of open) if (i.recipe_id && recipeNames.has(i.recipe_id)) groups.set(i.recipe_id, [...(groups.get(i.recipe_id) ?? []), i])
+
+  const row = (item: ShoppingItem, inBox = false) => (
     <li key={item.id} className={item.checked ? 'checked' : ''}>
       <label className="item">
         <input type="checkbox" checked={item.checked} onChange={() => toggle(item)} />
@@ -109,7 +121,7 @@ export default function ListView() {
           {item.amount !== null && <strong>{formatAmount(Number(item.amount), locale)} {item.unit} </strong>}
           {item.amount === null && item.unit && <strong>{item.unit} </strong>}
           {item.name}
-          {item.recipe_id && recipeNames.get(item.recipe_id) && <span className="muted small item-recipe">{recipeNames.get(item.recipe_id)}</span>}
+          {!inBox && item.recipe_id && recipeNames.get(item.recipe_id) && <span className="muted small item-recipe">{recipeNames.get(item.recipe_id)}</span>}
         </span>
       </label>
       <button className="icon" aria-label={t.remove} onClick={() => removeItem(item)}>×</button>
@@ -133,14 +145,29 @@ export default function ListView() {
       </form>
       {error && <p className="error">{error}</p>}
 
-      {open.length === 0 && done.length === 0 ? <p className="muted empty">{t.emptyList}</p> : <ul className="items">{open.map(row)}</ul>}
+      {open.length === 0 && done.length === 0 ? (
+        <p className="muted empty">{t.emptyList}</p>
+      ) : (
+        <>
+          {loose.length > 0 && <ul className="items">{loose.map((i) => row(i))}</ul>}
+          {[...groups].map(([recipeId, group]) => (
+            <section key={recipeId} className="recipe-group">
+              <div className="recipe-group-head">
+                <Link to={`/recipes/${recipeId}`}>{recipeNames.get(recipeId)}</Link>
+                <button className="icon" aria-label={`${t.remove}: ${recipeNames.get(recipeId)}`} title={t.removeRecipeItems} onClick={() => removeRecipe(recipeId, recipeNames.get(recipeId)!)}>×</button>
+              </div>
+              <ul className="items">{group.map((i) => row(i, true))}</ul>
+            </section>
+          ))}
+        </>
+      )}
 
       {done.length > 0 && (
         <details className="done-items">
           <summary className="row between">
             <span>{t.checkedItems} ({done.length})</span>
           </summary>
-          <ul className="items">{done.map(row)}</ul>
+          <ul className="items">{done.map((i) => row(i))}</ul>
           <button className="link small" onClick={clearChecked}>{t.clearChecked}</button>
         </details>
       )}
