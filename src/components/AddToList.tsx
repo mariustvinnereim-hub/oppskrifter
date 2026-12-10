@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
-import { addItemsToList, myLists, type ListOption } from '../lists'
+import { addItemsToList, errorText, myLists, type ListOption } from '../lists'
 import type { Ingredient } from '../types'
 import Modal from './Modal'
 
@@ -29,7 +29,7 @@ export default function AddToList({ open, onClose, items, recipeId }: { open: bo
       localStorage.setItem('lastList', listId)
       setMsg(t.addedToList)
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : String(e))
+      setMsg(errorText(e))
     }
     setBusy(false)
   }

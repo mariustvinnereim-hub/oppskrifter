@@ -4,7 +4,7 @@ import { supabase } from '../supabase'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
 import { formatAmount, parseIngredientLine } from '../format'
-import { addItemsToList } from '../lists'
+import { addItemsToList, errorText } from '../lists'
 import type { Household, Profile, ShoppingItem, ShoppingList } from '../types'
 
 export default function ListView() {
@@ -71,7 +71,7 @@ export default function ListView() {
       setText('')
       loadItems()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errorText(err))
     }
   }
 

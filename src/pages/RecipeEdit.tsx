@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { imageUrl, IMAGE_BUCKET, supabase } from '../supabase'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
+import { errorText } from '../lists'
 import { clampServings, formatAmount, normalizeTag, parseAmount, parseIngredientLine } from '../format'
 import { resizeImage } from '../image'
 import ServingsStepper from '../components/ServingsStepper'
@@ -172,7 +173,7 @@ export default function RecipeEdit() {
       if (imagePath && imagePath !== path) await supabase.storage.from(IMAGE_BUCKET).remove([imagePath])
       navigate(`/recipes/${recipeId}`, { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errorText(err))
       setBusy(false)
     }
   }
