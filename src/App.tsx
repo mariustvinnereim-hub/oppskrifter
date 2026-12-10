@@ -14,6 +14,7 @@ import Lists from './pages/Lists'
 import ListView from './pages/ListView'
 import HouseholdPage from './pages/HouseholdPage'
 import ListSettings from './pages/ListSettings'
+import WeekPlan from './pages/WeekPlan'
 
 // Invite, recovery and email-link sign-ins should land on Profile so the user can set a password.
 const cameFromEmailLink = /type=(invite|recovery|magiclink)/.test(window.location.hash)
@@ -42,6 +43,7 @@ export default function App() {
         <NavLink to="/" className="brand">{t.appName}</NavLink>
         <nav>
           <NavLink to="/" end>{t.recipes}</NavLink>
+          <NavLink to="/plan">{t.plan}</NavLink>
           <NavLink to="/lists">{t.lists}</NavLink>
           <NavLink to="/profile">{t.profile}</NavLink>
         </nav>
@@ -52,6 +54,7 @@ export default function App() {
         <Route path="/recipes/:id" element={<RecipeView />} />
         <Route path="/recipes/:id/edit" element={<RecipeEdit />} />
         <Route path="/recipes/:id/cook" element={<CookMode />} />
+        <Route path="/plan" element={<WeekPlan />} />
         <Route path="/lists" element={<Lists />} />
         <Route path="/lists/:id" element={<ListView />} />
         <Route path="/lists/:id/settings" element={<ListSettings />} />

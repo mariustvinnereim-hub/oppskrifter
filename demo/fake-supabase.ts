@@ -48,8 +48,11 @@ class Query implements PromiseLike<any> {
   private orderBy: string | null = null
   private cols = ''
   private ins: [string, any[]][] = []
+  private ranges: [string, '>=' | '<=', any][] = []
   constructor(private table: string) {}
   select(cols = '*') { this.cols = cols; return this }
+  gte(col: string, v: any) { this.ranges.push([col, '>=', v]); return this }
+  lte(col: string, v: any) { this.ranges.push([col, '<=', v]); return this }
   in(col: string, v: any[]) { this.ins.push([col, v]); return this }
   upsert(row: Row) { this.op = 'upsert' as any; this.payload = row; return this }
   insert(row: Row) { this.op = 'insert'; this.payload = row; return this }
@@ -60,7 +63,7 @@ class Query implements PromiseLike<any> {
   maybeSingle() { this.single = true; return this }
   private run() {
     const rows = (db[this.table] ??= [])
-    const match = (r: Row) => this.filters.every(([c, v]) => r[c] === v) && this.ins.every(([c, v]) => v.includes(r[c]))
+    const match = (r: Row) => this.filters.every(([c, v]) => r[c] === v) && this.ins.every(([c, v]) => v.includes(r[c])) && this.ranges.every(([c, op, v]) => (op === '>=' ? r[c] >= v : r[c] <= v))
     if ((this.op as string) === 'upsert') {
       const p = this.payload!
       const ex = rows.find((r) => r.user_id === p.user_id && r.recipe_id === p.recipe_id)

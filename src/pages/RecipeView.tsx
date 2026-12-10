@@ -45,7 +45,9 @@ export default function RecipeView() {
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    setServings(null)
+    // The week plan links here with ?servings= so the recipe opens scaled for all its days.
+    const fromLink = Number(new URLSearchParams(window.location.search).get('servings'))
+    setServings(fromLink >= 1 && fromLink <= 99 ? Math.round(fromLink) : null)
     supabase.from('recipes').select('*').eq('id', id!).maybeSingle().then(async ({ data }) => {
       setRecipe(data as Recipe | null)
       if (!data) return
