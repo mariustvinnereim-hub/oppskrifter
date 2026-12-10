@@ -9,6 +9,7 @@ A family recipe app (shopping lists to come). React + Vite frontend, Supabase fo
 - Shopping lists in households: the household owner adds members; every member sees the household's lists live. List and household ownership can be handed over.
 - Add a recipe's ingredients (scaled) to a list; same items are merged.
 - Import recipes from links (schema.org data, e.g. matprat.no), favourites and ratings, prep/cook time filter, cooking mode with screen kept on, copy others' recipes, print, read-only share links.
+- Week plan (Ukemeny) per household: put a dinner on a day and drag its bottom edge (or tap it and use +1 day) so it lasts several days; servings per day × days; add the week's dinners to a shopping list with duplicates combined. Needs `supabase/migrations/005_meal_plan.sql`.
 - Profile: display name, default servings (starts at 6, used to scale recipes and for new recipes), language (Norsk/English), password.
 
 ## Preview without a backend

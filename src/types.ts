@@ -71,3 +71,14 @@ export interface ShoppingItem {
   recipe_id: string | null
   created_at: string
 }
+
+/** One dinner in a household's week plan: cooked on start_date, lasting `days` days. */
+export interface MealPlanEntry {
+  id: string
+  household_id: string
+  recipe_id: string | null
+  title: string
+  start_date: string
+  days: number
+  servings_per_day: number
+}

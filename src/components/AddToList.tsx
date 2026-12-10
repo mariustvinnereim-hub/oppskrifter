@@ -4,11 +4,28 @@ import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
 import { addItemsToList, errorText, myLists, type ListOption } from '../lists'
 import type { Ingredient } from '../types'
+import type { ReactNode } from 'react'
 import Modal from './Modal'
 import ListPicker, { NEW_LIST } from './ListPicker'
 import NewListForm from './NewListForm'
 
-export default function AddToList({ open, onClose, items, recipeId }: { open: boolean; onClose: () => void; items: Ingredient[]; recipeId: string }) {
+export interface Batch {
+  items: Ingredient[]
+  recipeId: string | null
+}
+
+/** Add one recipe's ingredients (items + recipeId), or several recipes at once (batches), to a shopping list. */
+export default function AddToList({ open, onClose, items, recipeId, batches, title, children }: {
+  open: boolean
+  onClose: () => void
+  items?: Ingredient[]
+  recipeId?: string
+  batches?: Batch[]
+  title?: string
+  children?: ReactNode
+}) {
+  const all: Batch[] = batches ?? [{ items: items ?? [], recipeId: recipeId ?? null }]
+  const count = all.reduce((n, b) => n + b.items.filter((i) => i.name.trim()).length, 0)
   const { t } = useI18n()
   const { profile } = useAuth()
   const [lists, setLists] = useState<ListOption[] | null>(null)
@@ -33,7 +50,8 @@ export default function AddToList({ open, onClose, items, recipeId }: { open: bo
   async function add() {
     setBusy(true)
     try {
-      await addItemsToList(listId, items, recipeId)
+      // One recipe at a time keeps the recipe name on each item; same items still merge.
+      for (const b of all) if (b.items.length) await addItemsToList(listId, b.items, b.recipeId)
       localStorage.setItem('lastList', listId)
       setMsg(t.addedToList)
     } catch (e) {
@@ -45,7 +63,7 @@ export default function AddToList({ open, onClose, items, recipeId }: { open: bo
   const creating = listId === NEW_LIST || (lists !== null && lists.length === 0)
 
   return (
-    <Modal open={open} onClose={onClose} title={t.addToList}>
+    <Modal open={open} onClose={onClose} title={title ?? t.addToList}>
       {lists === null ? (
         <p className="muted">{t.loading}</p>
       ) : (
@@ -60,9 +78,10 @@ export default function AddToList({ open, onClose, items, recipeId }: { open: bo
             <NewListForm onCreated={(id) => load(id)} onCancel={lists.length ? () => setListId(lists[0].id) : undefined} />
           ) : (
             <>
-              <p className="muted small">{items.filter((i) => i.name.trim()).length} × {t.ingredients.toLowerCase()}</p>
+              {children}
+              <p className="muted small">{count} × {t.ingredients.toLowerCase()}</p>
               {msg && <p className="notice">{msg} {msg === t.addedToList && <Link to={`/lists/${listId}`}>→</Link>}</p>}
-              <button className="primary" disabled={busy || !listId} onClick={add}>{t.add}</button>
+              <button className="primary" disabled={busy || !listId || count === 0} onClick={add}>{t.add}</button>
             </>
           )}
         </>
