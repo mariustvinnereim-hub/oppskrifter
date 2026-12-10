@@ -252,3 +252,17 @@ fieldset > button { align-self: flex-start; }
   .steps li, .ingredients li { break-inside: avoid; }
 }
 .row > button, .row > .button { flex: 0 0 auto; white-space: nowrap; }
+
+/* ---------- Description and subheadings ---------- */
+.description { white-space: pre-wrap; margin: 1rem 0 0; padding: 0.75rem 1rem; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 var(--radius) var(--radius) 0; }
+.ingredients li.subheading { display: block; border-bottom: none; padding: 1rem 0 0.25rem; }
+.ingredients li.subheading:first-child { padding-top: 0; }
+.subheading h3, h3.subheading { font-size: 1rem; color: var(--accent); margin: 0; }
+.step-section + .step-section { margin-top: 0.75rem; }
+h3.subheading { margin: 0.5rem 0 0.4rem; }
+.cook-list li.subheading h3 { margin: 0.75rem 0 0; font-size: 1.1rem; }
+.cook h3.subheading { font-size: 1.15rem; margin: 1rem 0 0.5rem; }
+.heading-row { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem; align-items: center; margin-top: 0.5rem; }
+.heading-input { font-weight: 700; color: var(--accent); }
+fieldset { min-width: 0; }
+.heading-row input, .step-row textarea { min-width: 0; }

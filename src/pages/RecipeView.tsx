@@ -3,12 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { imageUrl, IMAGE_BUCKET, supabase } from '../supabase'
 import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
-import { formatAmount, formatMinutes, scaleAmount } from '../format'
+import { formatMinutes, scaleAmount } from '../format'
 import ServingsStepper from '../components/ServingsStepper'
 import Stars from '../components/Stars'
 import AddToList from '../components/AddToList'
 import Modal from '../components/Modal'
-import type { Recipe, RecipeMark } from '../types'
+import { Description, IngredientList, StepList } from '../components/RecipeBody'
+import { isHeading, type Ingredient, type Recipe, type RecipeMark } from '../types'
 
 export function shareUrl(token: string) {
   return `${window.location.origin}${import.meta.env.BASE_URL}share/${token}`
@@ -28,7 +29,7 @@ export function RecipeTimes({ prep, cook }: { prep: number | null; cook: number 
 
 export default function RecipeView() {
   const { id } = useParams()
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { session, profile } = useAuth()
   const me = session!.user.id
   const navigate = useNavigate()
@@ -66,7 +67,8 @@ export default function RecipeView() {
   const shownServings = servings ?? profile?.default_servings ?? recipe.servings
   const isOwner = recipe.owner_id === me
   const img = imageUrl(recipe.image_path)
-  const scaled = recipe.ingredients.map((i) => ({ ...i, amount: scaleAmount(i.amount, recipe.servings, shownServings) }))
+  // Only real ingredients (not subheadings) go to the shopping list.
+  const scaled = recipe.ingredients.filter((i): i is Ingredient => !isHeading(i)).map((i) => ({ ...i, amount: scaleAmount(i.amount, recipe.servings, shownServings) }))
 
   async function saveMark(next: Pick<RecipeMark, 'favorite' | 'rating'>) {
     setMark(next)
@@ -147,23 +149,16 @@ export default function RecipeView() {
         <ServingsStepper id="servings" value={shownServings} onChange={setServings} />
       </section>
 
+      <Description text={recipe.description} />
+
       <section>
         <h2>{t.ingredients}</h2>
-        <ul className="ingredients">
-          {scaled.map((ing, i) => (
-            <li key={i}>
-              <span className="qty">{formatAmount(ing.amount, locale)} {ing.unit}</span>
-              <span>{ing.name}</span>
-            </li>
-          ))}
-        </ul>
+        <IngredientList items={recipe.ingredients} from={recipe.servings} to={shownServings} />
       </section>
 
       <section>
         <h2>{t.procedure}</h2>
-        <ol className="steps">
-          {recipe.steps.map((s, i) => <li key={i}>{s}</li>)}
-        </ol>
+        <StepList steps={recipe.steps} />
       </section>
 
       {recipe.source_url && (

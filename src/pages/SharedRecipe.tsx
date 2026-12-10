@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { imageUrl, supabase } from '../supabase'
 import { useI18n } from '../i18n'
-import { formatAmount, scaleAmount } from '../format'
+import { Description, IngredientList, StepList } from '../components/RecipeBody'
 import ServingsStepper from '../components/ServingsStepper'
 import { RecipeTimes } from './RecipeView'
 import type { Recipe } from '../types'
 
-type Shared = Pick<Recipe, 'name' | 'servings' | 'tags' | 'ingredients' | 'steps' | 'image_path' | 'prep_minutes' | 'cook_minutes'> & { owner_name: string }
+type Shared = Pick<Recipe, 'name' | 'servings' | 'tags' | 'ingredients' | 'steps' | 'image_path' | 'prep_minutes' | 'cook_minutes' | 'description'> & { owner_name: string }
 
 export default function SharedRecipe() {
   const { token } = useParams()
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const [recipe, setRecipe] = useState<Shared | null | undefined>(undefined)
   const [servings, setServings] = useState<number | null>(null)
 
@@ -38,20 +38,14 @@ export default function SharedRecipe() {
         <label htmlFor="servings">{t.servings}</label>
         <ServingsStepper id="servings" value={shown} onChange={setServings} />
       </section>
+      <Description text={recipe.description} />
       <section>
         <h2>{t.ingredients}</h2>
-        <ul className="ingredients">
-          {recipe.ingredients.map((ing, i) => (
-            <li key={i}>
-              <span className="qty">{formatAmount(scaleAmount(ing.amount, recipe.servings, shown), locale)} {ing.unit}</span>
-              <span>{ing.name}</span>
-            </li>
-          ))}
-        </ul>
+        <IngredientList items={recipe.ingredients} from={recipe.servings} to={shown} />
       </section>
       <section>
         <h2>{t.procedure}</h2>
-        <ol className="steps">{recipe.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+        <StepList steps={recipe.steps} />
       </section>
       <p className="muted small">{t.appName}</p>
     </main>

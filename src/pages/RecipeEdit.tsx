@@ -6,10 +6,14 @@ import { useI18n } from '../i18n'
 import { clampServings, formatAmount, normalizeTag, parseAmount, parseIngredientLine } from '../format'
 import { resizeImage } from '../image'
 import ServingsStepper from '../components/ServingsStepper'
-import type { Recipe } from '../types'
+import { isHeading, type Recipe } from '../types'
 
-interface IngRow { amount: string; unit: string; name: string }
+// A row with heading=true is a subheading; its text is kept in `name` / `text`.
+interface IngRow { amount: string; unit: string; name: string; heading?: boolean }
+interface StepRow { text: string; heading?: boolean }
 const emptyIng = (): IngRow => ({ amount: '', unit: '', name: '' })
+const emptyStep = (): StepRow => ({ text: '' })
+const headingFromImport = (s: string) => (s.startsWith('## ') ? { text: s.slice(3), heading: true } : { text: s })
 
 function move<T>(list: T[], i: number, d: number): T[] {
   const j = i + d
@@ -33,7 +37,8 @@ export default function RecipeEdit() {
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
   const [ings, setIngs] = useState<IngRow[]>([emptyIng()])
-  const [steps, setSteps] = useState<string[]>([''])
+  const [steps, setSteps] = useState<StepRow[]>([emptyStep()])
+  const [description, setDescription] = useState('')
   const [imagePath, setImagePath] = useState<string | null>(null)
   const [newImage, setNewImage] = useState<File | null>(null)
   const [removeImage, setRemoveImage] = useState(false)
@@ -61,8 +66,9 @@ export default function RecipeEdit() {
       setName(r.name)
       setServings(r.servings)
       setTags(r.tags)
-      setIngs(r.ingredients.length ? r.ingredients.map((x) => ({ amount: formatAmount(x.amount, locale), unit: x.unit, name: x.name })) : [emptyIng()])
-      setSteps(r.steps.length ? r.steps : [''])
+      setIngs(r.ingredients.length ? r.ingredients.map((x) => (isHeading(x) ? { amount: '', unit: '', name: x.heading, heading: true } : { amount: formatAmount(x.amount, locale), unit: x.unit, name: x.name })) : [emptyIng()])
+      setSteps(r.steps.length ? r.steps.map((s) => (isHeading(s) ? { text: s.heading, heading: true } : { text: s })) : [emptyStep()])
+      setDescription(r.description ?? '')
       setImagePath(r.image_path)
       setPrep(r.prep_minutes ? String(r.prep_minutes) : '')
       setCook(r.cook_minutes ? String(r.cook_minutes) : '')
@@ -113,8 +119,13 @@ export default function RecipeEdit() {
     setPrep(data.prep_minutes ? String(data.prep_minutes) : '')
     setCook(data.cook_minutes ? String(data.cook_minutes) : '')
     const lines: string[] = data.ingredients ?? []
-    setIngs(lines.length ? lines.map((l) => { const p = parseIngredientLine(l); return { amount: formatAmount(p.amount, locale), unit: p.unit, name: p.name } }) : [emptyIng()])
-    setSteps(data.steps?.length ? data.steps : [''])
+    setIngs(lines.length ? lines.map((l) => {
+      if (l.startsWith('## ')) return { amount: '', unit: '', name: l.slice(3), heading: true }
+      const p = parseIngredientLine(l)
+      return { amount: formatAmount(p.amount, locale), unit: p.unit, name: p.name }
+    }) : [emptyIng()])
+    setSteps(data.steps?.length ? (data.steps as string[]).map(headingFromImport) : [emptyStep()])
+    if (data.description) setDescription(data.description)
     setTags([...new Set([...tags, ...((data.tags ?? []) as string[]).map(normalizeTag)])].filter(Boolean))
     setSourceUrl(data.source_url)
     if (data.image) {
@@ -144,10 +155,13 @@ export default function RecipeEdit() {
         name: name.trim(),
         servings,
         tags: tagInput.trim() ? [...new Set([...tags, normalizeTag(tagInput)])] : tags,
+        description: description.trim() || null,
         ingredients: ings
-          .filter((x) => x.name.trim() || x.amount.trim())
-          .map((x) => ({ amount: parseAmount(x.amount), unit: x.unit.trim(), name: x.name.trim() })),
-        steps: steps.map((s) => s.trim()).filter(Boolean),
+          .filter((x) => x.name.trim() || (!x.heading && x.amount.trim()))
+          .map((x) => (x.heading ? { heading: x.name.trim() } : { amount: parseAmount(x.amount), unit: x.unit.trim(), name: x.name.trim() })),
+        steps: steps
+          .filter((s) => s.text.trim())
+          .map((s) => (s.heading ? { heading: s.text.trim() } : s.text.trim())),
         image_path: path,
         prep_minutes: prep ? Math.max(0, Math.round(Number(prep))) || null : null,
         cook_minutes: cook ? Math.max(0, Math.round(Number(cook))) || null : null,
@@ -217,6 +231,11 @@ export default function RecipeEdit() {
           <p className="muted small">{t.baseServingsHelp}</p>
         </div>
 
+        <label>
+          {t.description}
+          <textarea rows={3} value={description} placeholder={t.descriptionPlaceholder} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+
         <div className="row gap wrap times-edit">
           <label>
             {t.prepTime}
@@ -230,7 +249,16 @@ export default function RecipeEdit() {
 
         <fieldset>
           <legend>{t.ingredients}</legend>
-          {ings.map((ing, i) => (
+          {ings.map((ing, i) => ing.heading ? (
+            <div key={i} className="heading-row">
+              <input className="heading-input" aria-label={t.headingPlaceholder} placeholder={t.headingPlaceholder} value={ing.name} onChange={(e) => setIngs(ings.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <div className="row-actions">
+                <button type="button" className="icon" aria-label={t.moveUp} onClick={() => setIngs(move(ings, i, -1))}>↑</button>
+                <button type="button" className="icon" aria-label={t.moveDown} onClick={() => setIngs(move(ings, i, 1))}>↓</button>
+                <button type="button" className="icon" aria-label={t.remove} onClick={() => setIngs(ings.length > 1 ? ings.filter((_, j) => j !== i) : [emptyIng()])}>×</button>
+              </div>
+            </div>
+          ) : (
             <div key={i} className="ing-row">
               <input aria-label={t.amount} placeholder={t.amount} inputMode="decimal" value={ing.amount} onChange={(e) => setIngs(ings.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
               <input aria-label={t.unit} placeholder={t.unit} value={ing.unit} onChange={(e) => setIngs(ings.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} />
@@ -242,23 +270,45 @@ export default function RecipeEdit() {
               </div>
             </div>
           ))}
-          <button type="button" onClick={() => setIngs([...ings, emptyIng()])}>+ {t.addIngredient}</button>
+          <div className="row gap wrap">
+            <button type="button" onClick={() => setIngs([...ings, emptyIng()])}>+ {t.addIngredient}</button>
+            <button type="button" onClick={() => setIngs([...ings, { ...emptyIng(), heading: true }])}>+ {t.addHeading}</button>
+          </div>
         </fieldset>
 
         <fieldset>
           <legend>{t.procedure}</legend>
-          {steps.map((s, i) => (
-            <div key={i} className="step-row">
-              <span className="step-num">{i + 1}.</span>
-              <textarea aria-label={`${t.step} ${i + 1}`} rows={2} value={s} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? e.target.value : x)))} />
-              <div className="row-actions">
-                <button type="button" className="icon" aria-label={t.moveUp} onClick={() => setSteps(move(steps, i, -1))}>↑</button>
-                <button type="button" className="icon" aria-label={t.moveDown} onClick={() => setSteps(move(steps, i, 1))}>↓</button>
-                <button type="button" className="icon" aria-label={t.remove} onClick={() => setSteps(steps.length > 1 ? steps.filter((_, j) => j !== i) : [''])}>×</button>
-              </div>
-            </div>
-          ))}
-          <button type="button" onClick={() => setSteps([...steps, ''])}>+ {t.addStep}</button>
+          {(() => {
+            let n = 0
+            return steps.map((s, i) => {
+              if (s.heading) n = 0
+              else n += 1
+              const set = (text: string) => setSteps(steps.map((x, j) => (j === i ? { ...x, text } : x)))
+              const actions = (
+                <div className="row-actions">
+                  <button type="button" className="icon" aria-label={t.moveUp} onClick={() => setSteps(move(steps, i, -1))}>↑</button>
+                  <button type="button" className="icon" aria-label={t.moveDown} onClick={() => setSteps(move(steps, i, 1))}>↓</button>
+                  <button type="button" className="icon" aria-label={t.remove} onClick={() => setSteps(steps.length > 1 ? steps.filter((_, j) => j !== i) : [emptyStep()])}>×</button>
+                </div>
+              )
+              return s.heading ? (
+                <div key={i} className="heading-row">
+                  <input className="heading-input" aria-label={t.headingPlaceholder} placeholder={t.headingPlaceholder} value={s.text} onChange={(e) => set(e.target.value)} />
+                  {actions}
+                </div>
+              ) : (
+                <div key={i} className="step-row">
+                  <span className="step-num">{n}.</span>
+                  <textarea aria-label={`${t.step} ${n}`} rows={2} value={s.text} onChange={(e) => set(e.target.value)} />
+                  {actions}
+                </div>
+              )
+            })
+          })()}
+          <div className="row gap wrap">
+            <button type="button" onClick={() => setSteps([...steps, emptyStep()])}>+ {t.addStep}</button>
+            <button type="button" onClick={() => setSteps([...steps, { text: '', heading: true }])}>+ {t.addHeading}</button>
+          </div>
         </fieldset>
 
         {error && <p className="error">{error}</p>}

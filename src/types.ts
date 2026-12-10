@@ -4,6 +4,18 @@ export interface Ingredient {
   name: string
 }
 
+/** A subheading inside the ingredient or step list, e.g. "Spice mix". */
+export interface Heading {
+  heading: string
+}
+
+export type IngredientEntry = Ingredient | Heading
+export type StepEntry = string | Heading
+
+export function isHeading(x: unknown): x is Heading {
+  return typeof x === 'object' && x !== null && 'heading' in x
+}
+
 export interface Profile {
   id: string
   display_name: string
@@ -16,8 +28,9 @@ export interface Recipe {
   name: string
   servings: number
   tags: string[]
-  ingredients: Ingredient[]
-  steps: string[]
+  description: string | null
+  ingredients: IngredientEntry[]
+  steps: StepEntry[]
   image_path: string | null
   prep_minutes: number | null
   cook_minutes: number | null

@@ -41,7 +41,8 @@ function steps(v: Any): string[] {
   if (!v) return []
   if (typeof v === 'string') return v.split(/\n+|(?<=\.)\s+(?=\d+\.\s)/).map(text).filter(Boolean)
   if (Array.isArray(v)) return v.flatMap(steps)
-  if (v['@type'] === 'HowToSection') return steps(v.itemListElement)
+  // Sections become subheadings, marked with '## ' for the app.
+  if (v['@type'] === 'HowToSection') return [v.name ? `## ${text(v.name)}` : '', ...steps(v.itemListElement)].filter(Boolean)
   return [text(v)].filter(Boolean)
 }
 
@@ -101,6 +102,7 @@ Deno.serve(async (req) => {
 
     return json({
       name: text(recipe.name),
+      description: text(recipe.description),
       servings: parseInt(text(recipe.recipeYield)) || null,
       prep_minutes: minutes(recipe.prepTime),
       cook_minutes: minutes(recipe.cookTime) ?? (recipe.prepTime ? null : minutes(recipe.totalTime)),

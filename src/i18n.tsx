@@ -2,6 +2,10 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 
 const en = {
   lists: 'Shopping',
+  description: 'Description or note',
+  descriptionPlaceholder: 'E.g. a tip, the story behind the dish, or what to serve it with',
+  addHeading: 'Add subheading',
+  headingPlaceholder: 'Subheading, e.g. Spice mix',
   households: 'Households',
   household: 'Household',
   newHousehold: 'New household',
@@ -137,6 +141,10 @@ type Dict = typeof en
 
 const no: Dict = {
   lists: 'Handlelister',
+  description: 'Beskrivelse eller notat',
+  descriptionPlaceholder: 'F.eks. et tips, historien bak retten eller hva den passer til',
+  addHeading: 'Legg til underoverskrift',
+  headingPlaceholder: 'Underoverskrift, f.eks. Krydderblanding',
   households: 'Husstander',
   household: 'Husstand',
   newHousehold: 'Ny husstand',
