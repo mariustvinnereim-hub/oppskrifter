@@ -21,7 +21,7 @@ export default function HouseholdPage() {
     const [h, m, u] = await Promise.all([
       supabase.from('households').select('*').eq('id', id!).maybeSingle(),
       supabase.from('household_members').select('user_id').eq('household_id', id!),
-      supabase.from('profiles').select('id, display_name, default_servings').order('display_name'),
+      supabase.from('profiles').select('id, display_name').order('display_name'),
     ])
     setHousehold(h.data as Household | null)
     setMemberIds((m.data ?? []).map((x: { user_id: string }) => x.user_id))
@@ -41,7 +41,7 @@ export default function HouseholdPage() {
   }
 
   if (household === undefined) return <main className="page narrow"><p className="muted">{t.loading}</p></main>
-  if (household === null) return <main className="page narrow"><p>{t.notFound}</p><Link to="/lists">← {t.lists}</Link></main>
+  if (household === null) return <main className="page narrow"><p>{t.notFound}</p><Link to="/profile">← {t.profile}</Link></main>
 
   const isOwner = household.owner_id === me
   const nameOf = (uid: string) => users.find((u) => u.id === uid)?.display_name ?? '?'
@@ -49,7 +49,7 @@ export default function HouseholdPage() {
 
   return (
     <main className="page narrow stack">
-      <Link to="/lists" className="muted">← {t.lists}</Link>
+      <Link to="/profile#households" className="muted">← {t.profile}</Link>
       <div>
         <h1>{household.name}</h1>
         <p className="muted small">{t.household} · {t.owner}: {nameOf(household.owner_id)}</p>
@@ -70,7 +70,7 @@ export default function HouseholdPage() {
                   </>
                 )}
                 {!isOwner && uid === me && (
-                  <button className="small-btn danger" onClick={async () => confirm(t.confirmLeave) && (await run(supabase.from('household_members').delete().eq('household_id', household.id).eq('user_id', me))) && navigate('/lists')}>{t.leave}</button>
+                  <button className="small-btn danger" onClick={async () => confirm(t.confirmLeave) && (await run(supabase.from('household_members').delete().eq('household_id', household.id).eq('user_id', me))) && navigate('/profile')}>{t.leave}</button>
                 )}
               </span>
             </li>
@@ -93,7 +93,7 @@ export default function HouseholdPage() {
             const name = prompt(t.householdName, household.name)?.trim()
             if (name) run(supabase.from('households').update({ name }).eq('id', household.id))
           }}>{t.rename}</button>
-          <button className="danger" onClick={async () => confirm(t.confirmDeleteHousehold) && (await run(supabase.from('households').delete().eq('id', household.id))) && navigate('/lists')}>{t.delete}</button>
+          <button className="danger" onClick={async () => confirm(t.confirmDeleteHousehold) && (await run(supabase.from('households').delete().eq('id', household.id))) && navigate('/profile')}>{t.delete}</button>
         </section>
       )}
     </main>

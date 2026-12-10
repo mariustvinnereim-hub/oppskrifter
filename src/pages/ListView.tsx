@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
-import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
 import { formatAmount, parseIngredientLine } from '../format'
-import { addItemsToList, errorText } from '../lists'
+import { addItemsToList, errorText, myLists, type ListOption } from '../lists'
+import ListPicker, { NEW_LIST } from '../components/ListPicker'
+import NewListForm from '../components/NewListForm'
 import type { Household, Profile, ShoppingItem, ShoppingList } from '../types'
 
 export default function ListView() {
   const { id } = useParams()
   const { t, locale } = useI18n()
-  const { session } = useAuth()
-  const me = session!.user.id
   const navigate = useNavigate()
   const [list, setList] = useState<ShoppingList | null | undefined>(undefined)
   const [household, setHousehold] = useState<Household | null>(null)
@@ -20,7 +19,8 @@ export default function ListView() {
   const [recipeNames, setRecipeNames] = useState<Map<string, string>>(new Map())
   const [text, setText] = useState('')
   const [live, setLive] = useState(false)
-  const [showManage, setShowManage] = useState(false)
+  const [lists, setLists] = useState<ListOption[]>([])
+  const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
 
   const loadItems = useCallback(async () => {
@@ -40,12 +40,15 @@ export default function ListView() {
       if (!data) return
       const [h, m] = await Promise.all([
         supabase.from('households').select('*').eq('id', data.household_id).maybeSingle(),
-        supabase.from('household_members').select('profiles(id, display_name, default_servings)').eq('household_id', data.household_id),
+        supabase.from('household_members').select('profiles(id, display_name)').eq('household_id', data.household_id),
       ])
       setHousehold(h.data as Household | null)
       setMembers(((m.data ?? []) as unknown as { profiles: Profile }[]).map((x) => x.profiles).filter(Boolean))
     })
     loadItems()
+    myLists().then(setLists)
+    setCreating(false)
+    if (id) localStorage.setItem('lastList', id)
 
     // Live updates: refetch whenever anyone changes an item in this list.
     const channel = supabase
@@ -90,31 +93,10 @@ export default function ListView() {
     await supabase.from('shopping_items').delete().eq('list_id', id!).eq('checked', true)
   }
 
-  async function rename() {
-    const name = prompt(t.listName, list!.name)?.trim()
-    if (!name) return
-    const res = await supabase.from('shopping_lists').update({ name }).eq('id', id!)
-    if (res.error) return setError(res.error.message)
-    setList({ ...list!, name })
-  }
-
-  async function transfer(owner_id: string) {
-    const res = await supabase.from('shopping_lists').update({ owner_id }).eq('id', id!)
-    if (res.error) return setError(res.error.message)
-    setList({ ...list!, owner_id })
-  }
-
-  async function deleteList() {
-    if (!confirm(t.confirmDeleteList)) return
-    const res = await supabase.from('shopping_lists').delete().eq('id', id!)
-    if (res.error) return setError(res.error.message)
-    navigate('/lists')
-  }
 
   if (list === undefined) return <main className="page narrow"><p className="muted">{t.loading}</p></main>
-  if (list === null) return <main className="page narrow"><p>{t.notFound}</p><Link to="/lists">← {t.lists}</Link></main>
+  if (list === null) return <main className="page narrow"><p>{t.notFound}</p><Link to="/profile">← {t.profile}</Link></main>
 
-  const canManage = list.owner_id === me || household?.owner_id === me
   const open = items.filter((i) => !i.checked)
   const done = items.filter((i) => i.checked)
   const ownerName = members.find((m) => m.id === list.owner_id)?.display_name
@@ -136,13 +118,13 @@ export default function ListView() {
 
   return (
     <main className="page narrow stack shopping">
-      <div className="row between gap wrap">
-        <Link to="/lists" className="muted">← {t.lists}</Link>
-        <span className={`live small ${live ? 'on' : ''}`}>● {t.live}</span>
-      </div>
-      <div>
-        <h1>{list.name}</h1>
-        <p className="muted small">{household?.name}{ownerName ? ` · ${t.owner}: ${ownerName}` : ''}</p>
+      <div className="list-head stack">
+        <div className="row gap">
+          <ListPicker id="list-switch" lists={lists.length ? lists : [{ id: list.id, name: list.name, household_id: list.household_id, household_name: household?.name ?? '' }]} value={creating ? NEW_LIST : list.id} onChange={(v) => (v === NEW_LIST ? setCreating(true) : navigate(`/lists/${v}`))} />
+          <span className={`live small ${live ? 'on' : ''}`} title={t.live}>●</span>
+        </div>
+        {creating && <NewListForm onCreated={(nid) => navigate(`/lists/${nid}`)} onCancel={() => setCreating(false)} />}
+        <p className="muted small">{ownerName ? `${t.owner}: ${ownerName} · ` : ''}<Link to={`/lists/${list.id}/settings`}>{t.settings}</Link></p>
       </div>
 
       <form onSubmit={add} className="row gap add-item">
@@ -161,24 +143,6 @@ export default function ListView() {
           <ul className="items">{done.map(row)}</ul>
           <button className="link small" onClick={clearChecked}>{t.clearChecked}</button>
         </details>
-      )}
-
-      {canManage && (
-        <section className="panel stack">
-          <button className="link" onClick={() => setShowManage(!showManage)}>{t.manage}</button>
-          {showManage && (
-            <>
-              <button onClick={rename}>{t.rename}</button>
-              <label>
-                {t.transferTo}
-                <select value={list.owner_id} onChange={(e) => transfer(e.target.value)}>
-                  {members.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
-                </select>
-              </label>
-              <button className="danger" onClick={deleteList}>{t.delete}</button>
-            </>
-          )}
-        </section>
       )}
     </main>
   )

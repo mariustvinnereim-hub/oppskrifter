@@ -30,7 +30,7 @@ export function RecipeTimes({ prep, cook }: { prep: number | null; cook: number 
 export default function RecipeView() {
   const { id } = useParams()
   const { t } = useI18n()
-  const { session, profile } = useAuth()
+  const { session } = useAuth()
   const me = session!.user.id
   const navigate = useNavigate()
   const [recipe, setRecipe] = useState<Recipe | null | undefined>(undefined)
@@ -63,8 +63,7 @@ export default function RecipeView() {
   if (recipe === undefined) return <main className="page narrow"><p className="muted">{t.loading}</p></main>
   if (recipe === null) return <main className="page narrow"><p>{t.notFound}</p><Link to="/">← {t.recipes}</Link></main>
 
-  // Open scaled to the viewer's default servings until they change it.
-  const shownServings = servings ?? profile?.default_servings ?? recipe.servings
+  const shownServings = servings ?? recipe.servings
   const isOwner = recipe.owner_id === me
   const img = imageUrl(recipe.image_path)
   // Only real ingredients (not subheadings) go to the shopping list.

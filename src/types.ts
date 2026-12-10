@@ -19,7 +19,7 @@ export function isHeading(x: unknown): x is Heading {
 export interface Profile {
   id: string
   display_name: string
-  default_servings: number
+  default_list_id?: string | null
 }
 
 export interface Recipe {

@@ -1,24 +1,32 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../auth'
 import { useI18n } from '../i18n'
 import { addItemsToList, errorText, myLists, type ListOption } from '../lists'
 import type { Ingredient } from '../types'
 import Modal from './Modal'
+import ListPicker, { NEW_LIST } from './ListPicker'
+import NewListForm from './NewListForm'
 
 export default function AddToList({ open, onClose, items, recipeId }: { open: boolean; onClose: () => void; items: Ingredient[]; recipeId: string }) {
   const { t } = useI18n()
+  const { profile } = useAuth()
   const [lists, setLists] = useState<ListOption[] | null>(null)
-  const [listId, setListId] = useState(() => localStorage.getItem('lastList') ?? '')
+  const [listId, setListId] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+
+  async function load(select?: string) {
+    const l = await myLists()
+    setLists(l)
+    const preferred = [select, profile?.default_list_id, localStorage.getItem('lastList')].find((id) => id && l.some((x) => x.id === id))
+    setListId(preferred ?? l[0]?.id ?? '')
+  }
 
   useEffect(() => {
     if (!open) return
     setMsg('')
-    myLists().then((l) => {
-      setLists(l)
-      if (!l.some((x) => x.id === listId)) setListId(l[0]?.id ?? '')
-    })
+    load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -34,23 +42,29 @@ export default function AddToList({ open, onClose, items, recipeId }: { open: bo
     setBusy(false)
   }
 
+  const creating = listId === NEW_LIST || (lists !== null && lists.length === 0)
+
   return (
     <Modal open={open} onClose={onClose} title={t.addToList}>
       {lists === null ? (
         <p className="muted">{t.loading}</p>
-      ) : lists.length === 0 ? (
-        <p>{t.noListsToAdd} <Link to="/lists">{t.goToLists} →</Link></p>
       ) : (
         <>
-          <label>
-            {t.chooseList}
-            <select value={listId} onChange={(e) => setListId(e.target.value)}>
-              {lists.map((l) => <option key={l.id} value={l.id}>{l.household_name} · {l.name}</option>)}
-            </select>
-          </label>
-          <p className="muted small">{items.filter((i) => i.name.trim()).length} × {t.ingredients.toLowerCase()}</p>
-          {msg && <p className="notice">{msg} {msg === t.addedToList && <Link to={`/lists/${listId}`}>→</Link>}</p>}
-          <button className="primary" disabled={busy || !listId} onClick={add}>{t.add}</button>
+          {lists.length > 0 && (
+            <label>
+              {t.chooseList}
+              <ListPicker lists={lists} value={listId} onChange={(v) => { setListId(v); setMsg('') }} />
+            </label>
+          )}
+          {creating ? (
+            <NewListForm onCreated={(id) => load(id)} onCancel={lists.length ? () => setListId(lists[0].id) : undefined} />
+          ) : (
+            <>
+              <p className="muted small">{items.filter((i) => i.name.trim()).length} × {t.ingredients.toLowerCase()}</p>
+              {msg && <p className="notice">{msg} {msg === t.addedToList && <Link to={`/lists/${listId}`}>→</Link>}</p>}
+              <button className="primary" disabled={busy || !listId} onClick={add}>{t.add}</button>
+            </>
+          )}
         </>
       )}
     </Modal>

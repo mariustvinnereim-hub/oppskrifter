@@ -32,7 +32,7 @@ export default function RecipeList() {
   useEffect(() => {
     Promise.all([
       supabase.from('recipes').select('id, owner_id, name, tags, image_path, updated_at, prep_minutes, cook_minutes').order('name'),
-      supabase.from('profiles').select('id, display_name, default_servings').order('display_name'),
+      supabase.from('profiles').select('id, display_name').order('display_name'),
       supabase.from('recipe_marks').select('*').eq('user_id', me),
     ]).then(([r, p, m]) => {
       setMarks(new Map(((m.data as RecipeMark[]) ?? []).map((x) => [x.recipe_id, x])))

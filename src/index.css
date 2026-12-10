@@ -266,3 +266,7 @@ h3.subheading { margin: 0.5rem 0 0.4rem; }
 .heading-input { font-weight: 700; color: var(--accent); }
 fieldset { min-width: 0; }
 .heading-row input, .step-row textarea { min-width: 0; }
+.profile h2 { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px solid var(--border); }
+.list-head select { font-weight: 600; font-size: 1.05rem; }
+.new-list { padding: 0.75rem; border: 1px dashed var(--border); border-radius: var(--radius); }
+.list-head p a { text-decoration: underline; }

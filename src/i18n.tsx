@@ -2,6 +2,14 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 
 const en = {
   lists: 'Shopping',
+  shoppingLists: 'Shopping lists',
+  defaultList: 'Default shopping list',
+  defaultListHelp: 'Opens on the Shopping page and is preselected when you add ingredients from a recipe.',
+  noDefault: 'None',
+  newListOption: '+ New list…',
+  settings: 'Settings',
+  create: 'Create',
+  needHousehold: 'Create a household first, under Profile.',
   description: 'Description or note',
   descriptionPlaceholder: 'E.g. a tip, the story behind the dish, or what to serve it with',
   addHeading: 'Add subheading',
@@ -141,6 +149,14 @@ type Dict = typeof en
 
 const no: Dict = {
   lists: 'Handlelister',
+  shoppingLists: 'Handlelister',
+  defaultList: 'Standard handleliste',
+  defaultListHelp: 'Åpnes på Handlelister-siden og er forhåndsvalgt når du legger til ingredienser fra en oppskrift.',
+  noDefault: 'Ingen',
+  newListOption: '+ Ny liste…',
+  settings: 'Innstillinger',
+  create: 'Opprett',
+  needHousehold: 'Opprett en husstand først, under Profil.',
   description: 'Beskrivelse eller notat',
   descriptionPlaceholder: 'F.eks. et tips, historien bak retten eller hva den passer til',
   addHeading: 'Legg til underoverskrift',

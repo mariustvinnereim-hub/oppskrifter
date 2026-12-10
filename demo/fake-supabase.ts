@@ -9,7 +9,7 @@ function load(): Record<string, Row[]> {
   if (s) return JSON.parse(s)
   return {
     profiles: [
-      { id: 'u1', display_name: 'Marius', default_servings: 4 },
+      { id: 'u1', display_name: 'Marius', default_servings: 4, default_list_id: null },
       { id: 'u2', display_name: 'Partner', default_servings: 6 },
     ],
     recipes: [

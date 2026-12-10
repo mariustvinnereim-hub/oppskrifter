@@ -28,13 +28,13 @@ export default function RecipeEdit() {
   const { id } = useParams()
   const isNew = !id
   const { t, locale } = useI18n()
-  const { session, profile } = useAuth()
+  const { session } = useAuth()
   const me = session!.user.id
   const navigate = useNavigate()
 
   const [loaded, setLoaded] = useState(isNew)
   const [name, setName] = useState('')
-  const [servings, setServings] = useState(profile?.default_servings ?? 6)
+  const [servings, setServings] = useState(6)
   const [tags, setTags] = useState<string[]>([])
   const [tagInput, setTagInput] = useState('')
   const [ings, setIngs] = useState<IngRow[]>([emptyIng()])

@@ -13,6 +13,7 @@ import SharedRecipe from './pages/SharedRecipe'
 import Lists from './pages/Lists'
 import ListView from './pages/ListView'
 import HouseholdPage from './pages/HouseholdPage'
+import ListSettings from './pages/ListSettings'
 
 // Invite, recovery and email-link sign-ins should land on Profile so the user can set a password.
 const cameFromEmailLink = /type=(invite|recovery|magiclink)/.test(window.location.hash)
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="/recipes/:id/cook" element={<CookMode />} />
         <Route path="/lists" element={<Lists />} />
         <Route path="/lists/:id" element={<ListView />} />
+        <Route path="/lists/:id/settings" element={<ListSettings />} />
         <Route path="/households/:id" element={<HouseholdPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
