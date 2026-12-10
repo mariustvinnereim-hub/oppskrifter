@@ -81,4 +81,6 @@ export interface MealPlanEntry {
   start_date: string
   days: number
   servings_per_day: number
+  /** Total servings for all its days; older rows only have servings_per_day. */
+  servings: number | null
 }
