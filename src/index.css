@@ -310,7 +310,8 @@ fieldset { min-width: 0; }
 }
 .plan-handle::after { content: ''; width: 2.2rem; height: 4px; border-radius: 2px; background: var(--border); }
 .plan-bar:hover .plan-handle::after, .plan-bar.active .plan-handle::after { background: var(--muted); }
-.plan-modal-sub { margin: -0.5rem 0 0; text-transform: capitalize; }
+.plan-modal-sub { margin: -0.5rem 0 0; }
+.plan-modal-sub::first-letter { text-transform: uppercase; }
 .plan-open { text-decoration: underline; color: var(--muted); }
 .plan-date { flex: 0 1 auto !important; }
 .pick-list { list-style: none; padding: 0; margin: 0; max-height: 45vh; overflow-y: auto; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -335,3 +336,4 @@ fieldset { min-width: 0; }
 .recipe-group-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0 0.35rem; border-bottom: 1px solid var(--border); }
 .recipe-group-head a { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
 .recipe-group .items li:last-child { border-bottom: none; }
+.plan-perday { margin: -0.6rem 0 0; text-align: right; }

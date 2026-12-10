@@ -18,6 +18,11 @@ interface PlanRecipe {
 
 const MAX_DAYS = 14
 const endOf = (e: Pick<MealPlanEntry, 'start_date' | 'days'>) => addDays(e.start_date, e.days - 1)
+const clamp99 = (n: number) => Math.min(99, Math.max(1, Math.round(n)))
+/** Total servings for the whole dinner. */
+const totalOf = (e: MealPlanEntry) => e.servings ?? clamp99(e.servings_per_day * e.days)
+/** Keep the servings per day when the number of days changes, e.g. 4 servings over 2 days -> 6 over 3. */
+const scaleServings = (servings: number, fromDays: number, toDays: number) => clamp99((servings / fromDays) * toDays)
 
 /** Put overlapping dinners side by side: each gets the first column that is free on its days. */
 function assignLanes(entries: MealPlanEntry[]) {
@@ -47,6 +52,7 @@ export default function WeekPlan() {
   const [editing, setEditing] = useState<string | null>(null)
   const [addingOn, setAddingOn] = useState<string | null>(null)
   const [shopOpen, setShopOpen] = useState(false)
+  const [members, setMembers] = useState(2)
   const rowRefs = useRef<(HTMLDivElement | null)[]>([])
   const suppressClick = useRef(false)
 
@@ -81,6 +87,7 @@ export default function WeekPlan() {
   useEffect(() => {
     if (!householdId) return
     load()
+    supabase.from('household_members').select('user_id').eq('household_id', householdId).then(({ data }) => setMembers(Math.max(1, data?.length ?? 1)))
     const channel = supabase
       .channel(`plan-${householdId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'meal_plan', filter: `household_id=eq.${householdId}` }, () => load())
@@ -95,6 +102,12 @@ export default function WeekPlan() {
   }, [householdId, load])
 
   async function save(id: string, patch: Partial<MealPlanEntry>) {
+    const old = entries.find((e) => e.id === id)
+    if (old && (patch.days || patch.servings)) {
+      const days = patch.days ?? old.days
+      if (patch.days && !patch.servings) patch.servings = scaleServings(totalOf(old), old.days, days)
+      patch.servings_per_day = clamp99((patch.servings ?? totalOf(old)) / days)
+    }
     setEntries((es) => es.map((e) => (e.id === id ? { ...e, ...patch } : e)))
     const res = await supabase.from('meal_plan').update(patch).eq('id', id)
     if (res.error) {
@@ -110,9 +123,8 @@ export default function WeekPlan() {
     if (res.error) setError(errorText(res.error))
   }
 
-  async function add(date: string, recipe: PlanRecipe | null, title: string, dayCount: number) {
-    const servings = Number(localStorage.getItem('planServings')) || recipe?.servings || 4
-    const row = { id: crypto.randomUUID(), household_id: householdId, recipe_id: recipe?.id ?? null, title: recipe ? '' : title.trim(), start_date: date, days: dayCount, servings_per_day: servings }
+  async function add(date: string, recipe: PlanRecipe | null, title: string, dayCount: number, servings: number) {
+    const row = { id: crypto.randomUUID(), household_id: householdId, recipe_id: recipe?.id ?? null, title: recipe ? '' : title.trim(), start_date: date, days: dayCount, servings, servings_per_day: clamp99(servings / dayCount) }
     localStorage.setItem('planDays', String(dayCount))
     setAddingOn(null)
     setEntries((es) => [...es, row])
@@ -255,7 +267,7 @@ export default function WeekPlan() {
               {before && <span className="muted small">↑ {t.continuesFrom}</span>}
               <strong className="plan-name">{nameOf(e)}</strong>
               <span className="muted small">
-                {daysText(e.days)}{e.recipe_id ? ` · ${e.servings_per_day * e.days} ${t.servings.toLowerCase()}` : ''}
+                {daysText(e.days)}{e.recipe_id ? ` · ${totalOf(e)} ${t.servings.toLowerCase()}` : ''}
               </span>
               {after && <span className="muted small plan-after">↓ {t.continuesNext}</span>}
               <span
@@ -272,16 +284,12 @@ export default function WeekPlan() {
       <p className="muted small">{t.planHelp}</p>
       <button className="primary" onClick={() => setShopOpen(true)}>🛒 {t.weekToList}</button>
 
-      {addingOn && <AddDinner date={addingOn} title={dayLong(addingOn)} recipes={recipes} onAdd={add} onClose={() => setAddingOn(null)} />}
+      {addingOn && <AddDinner date={addingOn} title={dayLong(addingOn)} recipes={recipes} perDay={members} onAdd={add} onClose={() => setAddingOn(null)} />}
       {editingEntry && (
         <EditDinner
           entry={editingEntry}
           name={nameOf(editingEntry)}
-          daysText={daysText}
-          onChange={(patch) => {
-            if (patch.servings_per_day) localStorage.setItem('planServings', String(patch.servings_per_day))
-            save(editingEntry.id, patch)
-          }}
+          onChange={(patch) => save(editingEntry.id, patch)}
           onRemove={() => remove(editingEntry.id)}
           onClose={() => setEditing(null)}
         />
@@ -291,16 +299,23 @@ export default function WeekPlan() {
   )
 }
 
-function AddDinner({ date, title, recipes, onAdd, onClose }: {
+function AddDinner({ date, title, recipes, perDay, onAdd, onClose }: {
   date: string
   title: string
   recipes: PlanRecipe[]
-  onAdd: (date: string, recipe: PlanRecipe | null, title: string, days: number) => void
+  /** Default servings per day: the number of people in the household. */
+  perDay: number
+  onAdd: (date: string, recipe: PlanRecipe | null, title: string, days: number, servings: number) => void
   onClose: () => void
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [q, setQ] = useState('')
-  const [days, setDays] = useState(() => Math.min(MAX_DAYS, Math.max(1, Number(localStorage.getItem('planDays')) || 1)))
+  const [days, setDaysState] = useState(() => Math.min(MAX_DAYS, Math.max(1, Number(localStorage.getItem('planDays')) || 1)))
+  const [servings, setServings] = useState(() => clamp99(perDay * days))
+  const setDays = (n: number) => {
+    setServings(scaleServings(servings, days, n))
+    setDaysState(n)
+  }
   const query = q.trim().toLowerCase()
   const hits = (query ? recipes.filter((r) => r.name.toLowerCase().includes(query)) : recipes).slice(0, 30)
 
@@ -311,31 +326,36 @@ function AddDinner({ date, title, recipes, onAdd, onClose }: {
         <span className="label">{t.days}</span>
         <ServingsStepper value={days} onChange={setDays} max={MAX_DAYS} labels={[`−1 ${t.dayOne}`, t.addDay]} />
       </div>
-      <form className="row gap" onSubmit={(e) => { e.preventDefault(); if (hits.length === 1) onAdd(date, hits[0], '', days); else if (query) onAdd(date, null, q, days) }}>
+      <div className="row between gap">
+        <span className="label">{t.servings}</span>
+        <ServingsStepper value={servings} onChange={setServings} />
+      </div>
+      <PerDayNote servings={servings} days={days} locale={locale} />
+      <form className="row gap" onSubmit={(e) => { e.preventDefault(); if (hits.length === 1) onAdd(date, hits[0], '', days, servings); else if (query) onAdd(date, null, q, days, servings) }}>
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.findRecipe} aria-label={t.findRecipe} />
       </form>
       <ul className="pick-list">
-        {hits.map((r) => <li key={r.id}><button className="pick" onClick={() => onAdd(date, r, '', days)}>{r.name}</button></li>)}
+        {hits.map((r) => <li key={r.id}><button className="pick" onClick={() => onAdd(date, r, '', days, servings)}>{r.name}</button></li>)}
         {query && !hits.some((r) => r.name.toLowerCase() === query) && (
-          <li><button className="pick pick-text" onClick={() => onAdd(date, null, q, days)}>+ {t.addAsText} «{q.trim()}»</button></li>
+          <li><button className="pick pick-text" onClick={() => onAdd(date, null, q, days, servings)}>+ {t.addAsText} «{q.trim()}»</button></li>
         )}
       </ul>
     </Modal>
   )
 }
 
-function EditDinner({ entry, name, daysText, onChange, onRemove, onClose }: {
+function EditDinner({ entry, name, onChange, onRemove, onClose }: {
   entry: MealPlanEntry
   name: string
-  daysText: (n: number) => string
   onChange: (patch: Partial<MealPlanEntry>) => void
   onRemove: () => void
   onClose: () => void
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const total = totalOf(entry)
   return (
     <Modal open onClose={onClose} title={name}>
-      {entry.recipe_id && <Link to={`/recipes/${entry.recipe_id}?servings=${entry.servings_per_day * entry.days}`} className="small plan-open">{t.openRecipe} →</Link>}
+      {entry.recipe_id && <Link to={`/recipes/${entry.recipe_id}?servings=${total}`} className="small plan-open">{t.openRecipe} →</Link>}
       <label className="row between gap">
         <span>{t.startDay}</span>
         <input type="date" className="plan-date" value={entry.start_date} onChange={(e) => e.target.value && onChange({ start_date: e.target.value })} />
@@ -347,10 +367,10 @@ function EditDinner({ entry, name, daysText, onChange, onRemove, onClose }: {
       {entry.recipe_id && (
         <>
           <div className="row between gap">
-            <span className="label">{t.servingsPerDay}</span>
-            <ServingsStepper value={entry.servings_per_day} onChange={(servings_per_day) => onChange({ servings_per_day })} />
+            <span className="label">{t.servings}</span>
+            <ServingsStepper value={total} onChange={(servings) => onChange({ servings })} />
           </div>
-          <p className="muted small">{daysText(entry.days)} × {entry.servings_per_day} = <strong>{entry.days * entry.servings_per_day} {t.servingsTotal}</strong></p>
+          <PerDayNote servings={total} days={entry.days} locale={locale} />
         </>
       )}
       <div className="row between gap">
@@ -385,7 +405,7 @@ function WeekToList({ open, onClose, entries, names, dayName }: {
 
   const batches: Batch[] = withRecipe.filter((e) => !skip.has(e.id)).map((e) => {
     const r = ingredients.get(e.recipe_id!)
-    const total = e.servings_per_day * e.days
+    const total = totalOf(e)
     const items = (r?.ingredients ?? []).filter((i): i is Ingredient => !isHeading(i)).map((i) => ({ ...i, amount: scaleAmount(i.amount, r!.servings, total) }))
     return { items, recipeId: e.recipe_id }
   })
@@ -401,7 +421,7 @@ function WeekToList({ open, onClose, entries, names, dayName }: {
             {withRecipe.map((e) => (
               <label key={e.id} className="check">
                 <input type="checkbox" checked={!skip.has(e.id)} onChange={() => setSkip((s) => { const n = new Set(s); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n })} />
-                <span>{dayName(e.start_date)} · {names(e)} <span className="muted small">({e.servings_per_day * e.days} {t.servings.toLowerCase()})</span></span>
+                <span>{dayName(e.start_date)} · {names(e)} <span className="muted small">({totalOf(e)} {t.servings.toLowerCase()})</span></span>
               </label>
             ))}
           </div>
@@ -409,4 +429,10 @@ function WeekToList({ open, onClose, entries, names, dayName }: {
       )}
     </AddToList>
   )
+}
+
+function PerDayNote({ servings, days, locale }: { servings: number; days: number; locale: string }) {
+  const { t } = useI18n()
+  const perDay = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(servings / days)
+  return <p className="muted small plan-perday">= {perDay} {t.servingsPerDayNote}</p>
 }
