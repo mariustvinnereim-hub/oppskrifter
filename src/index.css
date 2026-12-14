@@ -331,7 +331,7 @@ fieldset { min-width: 0; }
 @media (max-width: 560px) {
   .topbar { padding: 0.75rem; }
   .topbar .brand { display: none; }
-  .topbar nav { flex: 1; justify-content: space-between; overflow-x: auto; white-space: nowrap; }
+  .topbar nav { flex: 1; justify-content: space-between; overflow-x: auto; white-space: nowrap; gap: 0.45rem; font-size: 0.82rem; }
 }
 
 /* ---------- Recipe boxes in the shopping list ---------- */
@@ -340,3 +340,23 @@ fieldset { min-width: 0; }
 .recipe-group-head a { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; }
 .recipe-group .items li:last-child { border-bottom: none; }
 .plan-perday { margin: -0.6rem 0 0; text-align: right; }
+
+/* ---------- Unit converter ---------- */
+.convert-grid { display: grid; grid-template-columns: 6rem 1fr auto 1fr; gap: 0.5rem; align-items: end; }
+.convert-grid select, .convert-grid input { width: 100%; min-width: 0; }
+.convert-swap { border: 1px solid var(--border); width: 2.6rem; min-height: 2.6rem; font-size: 1.2rem; }
+.convert-result { margin: 0; font-size: 1.25rem; }
+.convert-result strong { color: var(--accent); }
+.convert-others { list-style: none; padding: 0; margin: 0.5rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.25rem 1rem; }
+.table-scroll { overflow-x: auto; }
+.convert-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.convert-table th, .convert-table td { padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+.convert-table th:first-child { text-align: left; font-weight: 500; }
+.convert-table thead th { color: var(--muted); font-weight: 500; font-size: 0.875rem; }
+.convert-table tbody tr:last-child > * { border-bottom: none; }
+@media (max-width: 560px) {
+  .convert-grid { grid-template-columns: 1fr; }
+  .convert-swap { justify-self: center; }
+  .convert-table th, .convert-table td { padding: 0.4rem 0.3rem; }
+  .convert-table th:first-child { white-space: normal; }
+}

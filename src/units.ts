@@ -1,14 +1,14 @@
 // Units for recipe ingredients: the dropdown choices, mapping of free-text and
 // English units to them, and conversion of US/imperial units to metric.
 
-/** Metric units. ss and ts are kept as spoons, never converted. kopp is a Norwegian cup (2.5 dl). */
-export const METRIC_UNITS = ['g', 'hg', 'kg', 'ml', 'dl', 'l', 'ss', 'ts', 'kopp'] as const
+/** Metric units. ss, ts and krm are kept as spoons, never converted. kopp is a Norwegian cup (2.5 dl). */
+export const METRIC_UNITS = ['g', 'hg', 'kg', 'ml', 'cl', 'dl', 'l', 'ss', 'ts', 'krm', 'kopp'] as const
 /** Count units shown first in the dropdown. */
 export const COUNT_UNITS = ['stk', 'fedd', 'klype', 'bunt', 'skive', 'pk', 'boks', 'glass', 'beger'] as const
 /** Less common count units, under "Flere". */
 export const MORE_UNITS = ['dæsj', 'skvett', 'neve', 'kvast', 'blad', 'pose', 'flaske', 'porsjon', 'etter smak'] as const
 /** US/imperial units. Picking one converts the amount to metric at once. */
-export const IMPERIAL_UNITS = ['lb', 'oz', 'fl oz', 'cup', 'pint', 'quart', 'gallon'] as const
+export const IMPERIAL_UNITS = ['lb', 'oz', 'stick', 'fl oz', 'dsp', 'cup', 'pint', 'quart', 'gallon'] as const
 
 export type ImperialUnit = (typeof IMPERIAL_UNITS)[number]
 
@@ -18,10 +18,10 @@ const KNOWN = new Set<string>([...METRIC_UNITS, ...COUNT_UNITS, ...MORE_UNITS, .
 export const ALIASES: Record<string, string> = {
   // metric
   gram: 'g', gr: 'g', grams: 'g', gramm: 'g', hekto: 'hg', hektogram: 'hg', kilo: 'kg', kilogram: 'kg', kilograms: 'kg',
-  milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml', desiliter: 'dl', liter: 'l', litre: 'l', liters: 'l', litres: 'l',
+  milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml', centiliter: 'cl', centilitre: 'cl', centiliters: 'cl', centilitres: 'cl', desiliter: 'dl', liter: 'l', litre: 'l', liters: 'l', litres: 'l',
   spiseskje: 'ss', spiseskjeer: 'ss', tbsp: 'ss', tbs: 'ss', tablespoon: 'ss', tablespoons: 'ss',
   teskje: 'ts', teskjeer: 'ts', tsp: 'ts', teaspoon: 'ts', teaspoons: 'ts',
-  kopper: 'kopp',
+  kryddermål: 'krm', kopper: 'kopp',
   // count, Norwegian
   stykk: 'stk', stykker: 'stk', klyper: 'klype', bunter: 'bunt', skiver: 'skive', pakke: 'pk', pakker: 'pk', pkt: 'pk',
   bokser: 'boks', poser: 'pose', flasker: 'flaske', never: 'neve', kvaster: 'kvast', porsjoner: 'porsjon',
@@ -37,6 +37,7 @@ export const ALIASES: Record<string, string> = {
   // imperial
   pound: 'lb', pounds: 'lb', lbs: 'lb', ounce: 'oz', ounces: 'oz',
   'fluid ounce': 'fl oz', 'fluid ounces': 'fl oz', floz: 'fl oz', 'fl. oz': 'fl oz', 'fl.oz': 'fl oz',
+  sticks: 'stick', dessertspoon: 'dsp', dessertspoons: 'dsp', 'dessert spoon': 'dsp', 'dessert spoons': 'dsp', dessertskje: 'dsp', dessertskjeer: 'dsp',
   cups: 'cup', c: 'cup', pints: 'pint', pt: 'pint', quarts: 'quart', qt: 'quart', gallons: 'gallon', gal: 'gallon',
 }
 
@@ -55,22 +56,77 @@ export function isImperial(unit: string): unit is ImperialUnit {
   return (IMPERIAL_UNITS as readonly string[]).includes(unit)
 }
 
-/** Grams per dl for dry goods, so cups of these become grams. Source: Matprat. */
-const DENSITIES: { g: number; words: RegExp }[] = [
-  { g: 55, words: /\b(melis|powdered sugar|icing sugar|confectioners'? sugar)\b/i },
-  { g: 90, words: /\b(sukker|sugar)\b/i },
-  { g: 55, words: /\b(hvetemel|mel|flour|sammalt)\b/i },
-  { g: 85, words: /\b(smør|butter)\b/i },
-  { g: 40, words: /\b(havregryn|oats|rolled oats|oatmeal)\b/i },
+/**
+ * Size of each unit that can be measured: grams for weight, millilitres for volume.
+ * Shared by the recipe editor's US-to-metric conversion and the unit converter.
+ * US sizes are from Wikipedia's "Cooking weights and measures"; kopp is Matprat's Norwegian cup.
+ */
+export const UNIT_SIZES: Record<string, { kind: 'mass' | 'volume'; size: number }> = {
+  g: { kind: 'mass', size: 1 },
+  hg: { kind: 'mass', size: 100 },
+  kg: { kind: 'mass', size: 1000 },
+  ml: { kind: 'volume', size: 1 },
+  cl: { kind: 'volume', size: 10 },
+  dl: { kind: 'volume', size: 100 },
+  l: { kind: 'volume', size: 1000 },
+  krm: { kind: 'volume', size: 1 },
+  ts: { kind: 'volume', size: 5 },
+  ss: { kind: 'volume', size: 15 },
+  kopp: { kind: 'volume', size: 250 },
+  lb: { kind: 'mass', size: 453.6 },
+  oz: { kind: 'mass', size: 28.35 },
+  stick: { kind: 'mass', size: 113.4 }, // a US stick of butter, 1/4 lb
+  'fl oz': { kind: 'volume', size: 29.57 },
+  dsp: { kind: 'volume', size: 10 },
+  cup: { kind: 'volume', size: 236.6 },
+  pint: { kind: 'volume', size: 473.2 },
+  quart: { kind: 'volume', size: 946.4 },
+  gallon: { kind: 'volume', size: 3785.4 },
+}
+
+/** Units that can be converted to each other: the weight and volume units, metric first. */
+export const MEASURE_UNITS = Object.keys(UNIT_SIZES)
+
+/** Dry goods with known weight per volume, so cups of these become grams. Source: Matprat's omregningstabell. */
+export interface Density { id: string; no: string; en: string; gPerDl: number; gPerSs: number; words: RegExp }
+export const DENSITIES: Density[] = [
+  { id: 'hvetemel', no: 'Hvetemel', en: 'Wheat flour', gPerDl: 55, gPerSs: 9, words: /\b(hvetemel|mel|flour|sammalt)\b/i },
+  { id: 'sukker', no: 'Sukker', en: 'Sugar', gPerDl: 90, gPerSs: 13, words: /(?<!(powdered|icing|confectioners'?) )\b(sukker|sugar)\b/i },
+  { id: 'melis', no: 'Melis', en: 'Icing sugar', gPerDl: 55, gPerSs: 8, words: /\b(melis|powdered sugar|icing sugar|confectioners'? sugar)\b/i },
+  { id: 'smor', no: 'Smør', en: 'Butter', gPerDl: 85, gPerSs: 15, words: /\b(smør|butter)\b/i },
+  { id: 'havregryn', no: 'Havregryn', en: 'Rolled oats', gPerDl: 40, gPerSs: 6, words: /\b(havregryn|oats|rolled oats|oatmeal)\b/i },
 ]
 
-/** Grams per dl for an ingredient name, or null if it is not one of the known dry goods. */
-export function densityFor(name: string): number | null {
+/** The dry good an ingredient name is, or null if it is not one of the known ones. */
+export function densityOf(name: string): Density | null {
   const s = name.toLowerCase()
   // Skip liquids that mention a dry good, e.g. "buttermilk" or "sugar syrup".
   if (/\b(buttermilk|syrup|sirup|melk|milk)\b/.test(s)) return null
-  for (const d of DENSITIES) if (d.words.test(s)) return d.g
-  return null
+  return DENSITIES.find((d) => d.words.test(s)) ?? null
+}
+
+/** Grams per dl for an ingredient name, or null if it is not one of the known dry goods. */
+export function densityFor(name: string): number | null {
+  return densityOf(name)?.gPerDl ?? null
+}
+
+/** Grams per ml of a dry good. Spoons use Matprat's own spoon weights, which are a little off the per-dl ones. */
+function gramsPerMl(d: Density, unit: string): number {
+  return unit === 'ss' || unit === 'ts' || unit === 'krm' ? d.gPerSs / 15 : d.gPerDl / 100
+}
+
+/**
+ * Convert an amount between any two weight or volume units, exactly (no rounding).
+ * Weight to volume and back needs a dry good from DENSITIES. Returns null when the units can't be converted.
+ */
+export function convertUnit(amount: number, from: string, to: string, density?: Density | null): number | null {
+  const a = UNIT_SIZES[from]
+  const b = UNIT_SIZES[to]
+  if (!a || !b) return null
+  const base = amount * a.size
+  if (a.kind === b.kind) return base / b.size
+  if (!density) return null
+  return a.kind === 'volume' ? (base * gramsPerMl(density, from)) / b.size : base / gramsPerMl(density, to) / b.size
 }
 
 const round = (n: number, step: number) => Math.round(n / step) * step
@@ -95,30 +151,33 @@ function litres(l: number): { amount: number; unit: string } {
  * whether cups of dry goods become grams. Returns null for units that are not imperial.
  */
 export function toMetric(amount: number, unit: string, name = ''): { amount: number; unit: string } | null {
+  if (!isImperial(unit)) return null
+  const size = UNIT_SIZES[unit]
+  if (size.kind === 'mass') return grams(amount * size.size)
+  const ml = amount * size.size
   switch (unit) {
-    case 'lb': return grams(amount * 454)
-    case 'oz': return grams(amount * 28)
-    case 'fl oz': {
-      const ml = amount * 30
+    case 'fl oz':
+    case 'dsp':
       return ml >= 1000 ? { amount: round1(ml / 1000), unit: 'l' } : { amount: Math.max(5, round(ml, 5)), unit: 'ml' }
-    }
     case 'cup': {
-      const dl = amount * 2.4
       const density = densityFor(name)
-      return density ? grams(dl * density) : decilitres(dl)
+      return density ? grams((ml / 100) * density) : decilitres(ml / 100)
     }
-    case 'pint': return decilitres(amount * 4.7)
-    case 'quart': return litres(amount * 0.95)
-    case 'gallon': return litres(amount * 3.8)
-    default: return null
+    case 'pint': return decilitres(ml / 100)
+    default: return litres(ml / 1000)
   }
+}
+
+/** Convert a temperature between °C and °F. */
+export function convertTemperature(degrees: number, from: 'C' | 'F'): number {
+  return from === 'F' ? ((degrees - 32) * 5) / 9 : (degrees * 9) / 5 + 32
 }
 
 /** Replace °F with °C and inches with cm in step text, e.g. "350 °F" becomes "175 °C" and "9-inch" "23 cm". */
 export function convertStepText(text: string): string {
   return text
     .replace(/(\d{2,3})(?:\s*[°º]\s*F|\s?F\b|\s+degrees\s+F(?:ahrenheit)?\b|\s*[°º]?\s*Fahrenheit\b)/gi, (_, f: string) => {
-      const c = round(((Number(f) - 32) * 5) / 9, 5)
+      const c = round(convertTemperature(Number(f), 'F'), 5)
       return `${c} °C`
     })
     .replace(/(\d+(?:[.,]\d+)?)(?:\s*[x×]\s*(\d+(?:[.,]\d+)?))?(?:\s*-\s*|\s+)?(?:inch(?:es)?|in\.)(?![a-zæøå])/gi, (_, a: string, b?: string) => {
