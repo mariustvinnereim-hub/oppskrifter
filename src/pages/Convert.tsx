@@ -117,7 +117,7 @@ export default function Convert() {
         <h2>{t.convertSpoons}</h2>
         <table className="convert-table">
           <tbody>
-            {['krm', 'ts', 'ss', 'dsp', 'kopp', 'cup'].map((u) => (
+            {['krm', 'ts', 'barneskje', 'ss', 'kopp', 'cup'].map((u) => (
               <tr key={u}><th>1 {name(u)}</th><td>{size(u, fmt)}{u === 'ss' && ' = 3 ts'}</td></tr>
             ))}
             <tr><th>{t.convertCupLarge}</th><td>{fmt(3.2)} dl</td></tr>
@@ -128,7 +128,7 @@ export default function Convert() {
         <h2>{t.convertUs}</h2>
         <table className="convert-table">
           <tbody>
-            {imperial.filter((u) => u !== 'dsp' && u !== 'cup').map((u) => (
+            {imperial.filter((u) => u !== 'cup').map((u) => (
               <tr key={u}><th>1 {name(u)}</th><td>{size(u, fmt)}</td></tr>
             ))}
           </tbody>

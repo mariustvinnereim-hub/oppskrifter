@@ -1,14 +1,14 @@
 // Units for recipe ingredients: the dropdown choices, mapping of free-text and
 // English units to them, and conversion of US/imperial units to metric.
 
-/** Metric units. ss, ts and krm are kept as spoons, never converted. kopp is a Norwegian cup (2.5 dl). */
-export const METRIC_UNITS = ['g', 'hg', 'kg', 'ml', 'cl', 'dl', 'l', 'ss', 'ts', 'krm', 'kopp'] as const
+/** Metric units. ss, barneskje, ts and krm are kept as spoons, never converted. kopp is a Norwegian cup (2.5 dl). */
+export const METRIC_UNITS = ['g', 'hg', 'kg', 'ml', 'cl', 'dl', 'l', 'ss', 'barneskje', 'ts', 'krm', 'kopp'] as const
 /** Count units shown first in the dropdown. */
 export const COUNT_UNITS = ['stk', 'fedd', 'klype', 'bunt', 'skive', 'pk', 'boks', 'glass', 'beger'] as const
 /** Less common count units, under "Flere". */
 export const MORE_UNITS = ['dæsj', 'skvett', 'neve', 'kvast', 'blad', 'pose', 'flaske', 'porsjon', 'etter smak'] as const
 /** US/imperial units. Picking one converts the amount to metric at once. */
-export const IMPERIAL_UNITS = ['lb', 'oz', 'stick', 'fl oz', 'dsp', 'cup', 'pint', 'quart', 'gallon'] as const
+export const IMPERIAL_UNITS = ['lb', 'oz', 'stick', 'fl oz', 'cup', 'pint', 'quart', 'gallon'] as const
 
 export type ImperialUnit = (typeof IMPERIAL_UNITS)[number]
 
@@ -21,7 +21,8 @@ export const ALIASES: Record<string, string> = {
   milliliter: 'ml', milliliters: 'ml', millilitre: 'ml', millilitres: 'ml', centiliter: 'cl', centilitre: 'cl', centiliters: 'cl', centilitres: 'cl', desiliter: 'dl', liter: 'l', litre: 'l', liters: 'l', litres: 'l',
   spiseskje: 'ss', spiseskjeer: 'ss', tbsp: 'ss', tbs: 'ss', tablespoon: 'ss', tablespoons: 'ss',
   teskje: 'ts', teskjeer: 'ts', tsp: 'ts', teaspoon: 'ts', teaspoons: 'ts',
-  kryddermål: 'krm', kopper: 'kopp',
+  kryddermål: 'krm', kopper: 'kopp', barneskjeer: 'barneskje',
+  dsp: 'barneskje', dessertspoon: 'barneskje', dessertspoons: 'barneskje', 'dessert spoon': 'barneskje', 'dessert spoons': 'barneskje', dessertskje: 'barneskje', dessertskjeer: 'barneskje',
   // count, Norwegian
   stykk: 'stk', stykker: 'stk', klyper: 'klype', bunter: 'bunt', skiver: 'skive', pakke: 'pk', pakker: 'pk', pkt: 'pk',
   bokser: 'boks', poser: 'pose', flasker: 'flaske', never: 'neve', kvaster: 'kvast', porsjoner: 'porsjon',
@@ -37,7 +38,7 @@ export const ALIASES: Record<string, string> = {
   // imperial
   pound: 'lb', pounds: 'lb', lbs: 'lb', ounce: 'oz', ounces: 'oz',
   'fluid ounce': 'fl oz', 'fluid ounces': 'fl oz', floz: 'fl oz', 'fl. oz': 'fl oz', 'fl.oz': 'fl oz',
-  sticks: 'stick', dessertspoon: 'dsp', dessertspoons: 'dsp', 'dessert spoon': 'dsp', 'dessert spoons': 'dsp', dessertskje: 'dsp', dessertskjeer: 'dsp',
+  sticks: 'stick',
   cups: 'cup', c: 'cup', pints: 'pint', pt: 'pint', quarts: 'quart', qt: 'quart', gallons: 'gallon', gal: 'gallon',
 }
 
@@ -72,12 +73,12 @@ export const UNIT_SIZES: Record<string, { kind: 'mass' | 'volume'; size: number 
   krm: { kind: 'volume', size: 1 },
   ts: { kind: 'volume', size: 5 },
   ss: { kind: 'volume', size: 15 },
+  barneskje: { kind: 'volume', size: 10 }, // dessertspoon in English
   kopp: { kind: 'volume', size: 250 },
   lb: { kind: 'mass', size: 453.6 },
   oz: { kind: 'mass', size: 28.35 },
   stick: { kind: 'mass', size: 113.4 }, // a US stick of butter, 1/4 lb
   'fl oz': { kind: 'volume', size: 29.57 },
-  dsp: { kind: 'volume', size: 10 },
   cup: { kind: 'volume', size: 236.6 },
   pint: { kind: 'volume', size: 473.2 },
   quart: { kind: 'volume', size: 946.4 },
@@ -112,7 +113,7 @@ export function densityFor(name: string): number | null {
 
 /** Grams per ml of a dry good. Spoons use Matprat's own spoon weights, which are a little off the per-dl ones. */
 function gramsPerMl(d: Density, unit: string): number {
-  return unit === 'ss' || unit === 'ts' || unit === 'krm' ? d.gPerSs / 15 : d.gPerDl / 100
+  return unit === 'ss' || unit === 'barneskje' || unit === 'ts' || unit === 'krm' ? d.gPerSs / 15 : d.gPerDl / 100
 }
 
 /**
@@ -157,7 +158,6 @@ export function toMetric(amount: number, unit: string, name = ''): { amount: num
   const ml = amount * size.size
   switch (unit) {
     case 'fl oz':
-    case 'dsp':
       return ml >= 1000 ? { amount: round1(ml / 1000), unit: 'l' } : { amount: Math.max(5, round(ml, 5)), unit: 'ml' }
     case 'cup': {
       const density = densityFor(name)
