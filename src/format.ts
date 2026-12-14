@@ -1,3 +1,5 @@
+import { normalizeUnit, UNIT_WORDS } from './units'
+
 export const MIN_SERVINGS = 1
 export const MAX_SERVINGS = 99
 
@@ -35,18 +37,17 @@ export function normalizeTag(tag: string): string {
 }
 
 const UNICODE_FRACTIONS: Record<string, number> = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 }
-const UNITS = [
-  'dl', 'l', 'ml', 'cl', 'g', 'kg', 'ss', 'ts', 'krm', 'stk', 'stk.', 'klype', 'boks', 'bokser', 'pk', 'pk.', 'pakke', 'pakker',
-  'fedd', 'neve', 'never', 'skive', 'skiver', 'bunt', 'beger', 'glass', 'flaske', 'pose', 'poser', 'kopp', 'kopper',
-  'cup', 'cups', 'tbsp', 'tsp', 'oz', 'lb', 'pinch', 'can', 'cans', 'clove', 'cloves',
-]
 
 /** Split "2 ½ dl lettmelk" into amount, unit and name. */
 export function parseIngredientLine(line: string): { amount: number | null; unit: string; name: string } {
   let rest = line.trim().replace(/\s+/g, ' ')
   let amount: number | null = null
-  const num = rest.match(/^(\d+(?:[.,]\d+)?)?\s*([½⅓⅔¼¾⅛])?(?:\s*(?:-|–)\s*\d+(?:[.,]\d+)?)?(?:\s*\/\s*(\d+))?/)
-  if (num && (num[1] || num[2])) {
+  const mixed = rest.match(/^(\d+)\s+(\d+)\/(\d+)(?=\s|$)/)
+  const num = mixed ? null : rest.match(/^(\d+(?:[.,]\d+)?)?\s*([½⅓⅔¼¾⅛])?(?:\s*(?:-|–)\s*\d+(?:[.,]\d+)?)?(?:\s*\/\s*(\d+))?/)
+  if (mixed) {
+    amount = Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])
+    rest = rest.slice(mixed[0].length).trim()
+  } else if (num && (num[1] || num[2])) {
     let n = num[1] ? Number(num[1].replace(',', '.')) : 0
     if (num[3] && num[1]) n = n / Number(num[3])
     if (num[2]) n += UNICODE_FRACTIONS[num[2]]
@@ -54,10 +55,13 @@ export function parseIngredientLine(line: string): { amount: number | null; unit
     rest = rest.slice(num[0].length).trim()
   }
   let unit = ''
-  const word = rest.split(' ')[0]?.toLowerCase()
-  if (amount !== null && word && UNITS.includes(word)) {
-    unit = word.replace(/\.$/, '')
-    rest = rest.slice(word.length).trim()
+  if (amount !== null) {
+    const lower = rest.toLowerCase()
+    const word = UNIT_WORDS.find((w) => lower.startsWith(w) && /^\.?(\s|$)/.test(lower.slice(w.length)))
+    if (word) {
+      unit = normalizeUnit(word)
+      rest = rest.slice(word.length).replace(/^\./, '').trim()
+    }
   }
   return { amount, unit, name: rest }
 }
