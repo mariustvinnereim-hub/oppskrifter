@@ -7,14 +7,42 @@ import { errorText } from '../lists'
 import { clampServings, formatAmount, normalizeTag, parseAmount, parseIngredientLine } from '../format'
 import { resizeImage } from '../image'
 import ServingsStepper from '../components/ServingsStepper'
+import UnitSelect from '../components/UnitSelect'
 import { isHeading, type Recipe } from '../types'
+import { convertStepText, isImperial, normalizeUnit, toMetric } from '../units'
 
 // A row with heading=true is a subheading; its text is kept in `name` / `text`.
-interface IngRow { amount: string; unit: string; name: string; heading?: boolean }
-interface StepRow { text: string; heading?: boolean }
+// `from` is what the row held before it was converted to metric, for the undo hint.
+// `keep` means the user undid a conversion, so the row is left as it is.
+interface IngRow { amount: string; unit: string; name: string; heading?: boolean; from?: { amount: string; unit: string }; keep?: boolean }
+interface StepRow { text: string; heading?: boolean; from?: string; keep?: boolean }
 const emptyIng = (): IngRow => ({ amount: '', unit: '', name: '' })
 const emptyStep = (): StepRow => ({ text: '' })
-const headingFromImport = (s: string) => (s.startsWith('## ') ? { text: s.slice(3), heading: true } : { text: s })
+const headingFromImport = (s: string): StepRow => (s.startsWith('## ') ? { text: s.slice(3), heading: true } : convertStep({ text: s }))
+
+/** Convert a row in a US/imperial unit to metric, remembering the original for undo. */
+function convertIng(row: IngRow, locale: string): IngRow {
+  if (row.heading || row.keep || !isImperial(row.unit)) return row
+  const n = parseAmount(row.amount)
+  if (n === null) return row
+  const m = toMetric(n, row.unit, row.name)!
+  return { ...row, amount: formatAmount(m.amount, locale), unit: m.unit, from: { amount: row.amount, unit: row.unit } }
+}
+
+/** A converted cup may become grams once the name says it is flour, sugar etc., so convert again from the original. */
+function reconvertIng(row: IngRow, locale: string): IngRow {
+  if (!row.from || row.keep) return row
+  const again = convertIng({ ...row, amount: row.from.amount, unit: row.from.unit, from: undefined }, locale)
+  const before = convertIng({ ...row, amount: row.from.amount, unit: row.from.unit, name: '', from: undefined }, locale)
+  // Only when the user hasn't changed the converted amount or unit since.
+  return row.amount === before.amount && row.unit === before.unit ? again : row
+}
+
+function convertStep(row: StepRow): StepRow {
+  if (row.heading || row.keep) return row
+  const text = convertStepText(row.text)
+  return text === row.text ? row : { ...row, text, from: row.from ?? row.text }
+}
 
 function move<T>(list: T[], i: number, d: number): T[] {
   const j = i + d
@@ -67,8 +95,8 @@ export default function RecipeEdit() {
       setName(r.name)
       setServings(r.servings)
       setTags(r.tags)
-      setIngs(r.ingredients.length ? r.ingredients.map((x) => (isHeading(x) ? { amount: '', unit: '', name: x.heading, heading: true } : { amount: formatAmount(x.amount, locale), unit: x.unit, name: x.name })) : [emptyIng()])
-      setSteps(r.steps.length ? r.steps.map((s) => (isHeading(s) ? { text: s.heading, heading: true } : { text: s })) : [emptyStep()])
+      setIngs(r.ingredients.length ? r.ingredients.map((x) => (isHeading(x) ? { amount: '', unit: '', name: x.heading, heading: true } : convertIng({ amount: formatAmount(x.amount, locale), unit: normalizeUnit(x.unit), name: x.name }, locale))) : [emptyIng()])
+      setSteps(r.steps.length ? r.steps.map((s) => (isHeading(s) ? { text: s.heading, heading: true } : convertStep({ text: s }))) : [emptyStep()])
       setDescription(r.description ?? '')
       setImagePath(r.image_path)
       setPrep(r.prep_minutes ? String(r.prep_minutes) : '')
@@ -85,6 +113,8 @@ export default function RecipeEdit() {
     setPreview(u)
     return () => URL.revokeObjectURL(u)
   }, [newImage])
+
+  const setIng = (i: number, patch: Partial<IngRow>) => setIngs((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)))
 
   function addTag(raw: string) {
     const tag = normalizeTag(raw)
@@ -123,7 +153,7 @@ export default function RecipeEdit() {
     setIngs(lines.length ? lines.map((l) => {
       if (l.startsWith('## ')) return { amount: '', unit: '', name: l.slice(3), heading: true }
       const p = parseIngredientLine(l)
-      return { amount: formatAmount(p.amount, locale), unit: p.unit, name: p.name }
+      return convertIng({ amount: formatAmount(p.amount, locale), unit: p.unit, name: p.name }, locale)
     }) : [emptyIng()])
     setSteps(data.steps?.length ? (data.steps as string[]).map(headingFromImport) : [emptyStep()])
     if (data.description) setDescription(data.description)
@@ -159,8 +189,10 @@ export default function RecipeEdit() {
         description: description.trim() || null,
         ingredients: ings
           .filter((x) => x.name.trim() || (!x.heading && x.amount.trim()))
+          .map((x) => convertIng(x, locale))
           .map((x) => (x.heading ? { heading: x.name.trim() } : { amount: parseAmount(x.amount), unit: x.unit.trim(), name: x.name.trim() })),
         steps: steps
+          .map(convertStep)
           .filter((s) => s.text.trim())
           .map((s) => (s.heading ? { heading: s.text.trim() } : s.text.trim())),
         image_path: path,
@@ -261,14 +293,20 @@ export default function RecipeEdit() {
             </div>
           ) : (
             <div key={i} className="ing-row">
-              <input aria-label={t.amount} placeholder={t.amount} inputMode="decimal" value={ing.amount} onChange={(e) => setIngs(ings.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))} />
-              <input aria-label={t.unit} placeholder={t.unit} value={ing.unit} onChange={(e) => setIngs(ings.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} />
-              <input aria-label={t.ingredient} placeholder={t.ingredient} value={ing.name} onChange={(e) => setIngs(ings.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <input aria-label={t.amount} placeholder={t.amount} inputMode="decimal" value={ing.amount} onChange={(e) => setIng(i, { amount: e.target.value, from: undefined })} onBlur={() => setIng(i, convertIng(ing, locale))} />
+              <UnitSelect value={ing.unit} onChange={(unit) => setIng(i, convertIng({ ...ing, unit, from: undefined, keep: false }, locale))} />
+              <input aria-label={t.ingredient} placeholder={t.ingredient} value={ing.name} onChange={(e) => setIng(i, { name: e.target.value })} onBlur={() => setIng(i, reconvertIng(ing, locale))} />
               <div className="row-actions">
                 <button type="button" className="icon" aria-label={t.moveUp} onClick={() => setIngs(move(ings, i, -1))}>↑</button>
                 <button type="button" className="icon" aria-label={t.moveDown} onClick={() => setIngs(move(ings, i, 1))}>↓</button>
                 <button type="button" className="icon" aria-label={t.remove} onClick={() => setIngs(ings.length > 1 ? ings.filter((_, j) => j !== i) : [emptyIng()])}>×</button>
               </div>
+              {ing.from && (
+                <p className="convert-hint">
+                  {t.convertedFrom} {ing.from.amount} {ing.from.unit}
+                  <button type="button" className="link" onClick={() => setIng(i, { amount: ing.from!.amount, unit: ing.from!.unit, from: undefined, keep: true })}>{t.undo}</button>
+                </p>
+              )}
             </div>
           ))}
           <div className="row gap wrap">
@@ -284,7 +322,7 @@ export default function RecipeEdit() {
             return steps.map((s, i) => {
               if (s.heading) n = 0
               else n += 1
-              const set = (text: string) => setSteps(steps.map((x, j) => (j === i ? { ...x, text } : x)))
+              const set = (text: string) => setSteps(steps.map((x, j) => (j === i ? { ...x, text, from: undefined } : x)))
               const actions = (
                 <div className="row-actions">
                   <button type="button" className="icon" aria-label={t.moveUp} onClick={() => setSteps(move(steps, i, -1))}>↑</button>
@@ -300,8 +338,14 @@ export default function RecipeEdit() {
               ) : (
                 <div key={i} className="step-row">
                   <span className="step-num">{n}.</span>
-                  <textarea aria-label={`${t.step} ${n}`} rows={2} value={s.text} onChange={(e) => set(e.target.value)} />
+                  <textarea aria-label={`${t.step} ${n}`} rows={2} value={s.text} onChange={(e) => set(e.target.value)} onBlur={() => setSteps(steps.map((x, j) => (j === i ? convertStep(x) : x)))} />
                   {actions}
+                  {s.from && (
+                    <p className="convert-hint">
+                      {t.convertedToMetric}
+                      <button type="button" className="link" onClick={() => setSteps(steps.map((x, j) => (j === i ? { ...x, text: s.from!, from: undefined, keep: true } : x)))}>{t.undo}</button>
+                    </p>
+                  )}
                 </div>
               )
             })

@@ -162,8 +162,11 @@ button.icon { padding: 0; width: 2.2rem; min-height: 2.2rem; color: var(--muted)
 fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 legend { font-weight: 600; padding: 0 0.35rem; }
 fieldset > button { align-self: flex-start; }
-.ing-row { display: grid; grid-template-columns: 5rem 5rem 1fr auto; gap: 0.4rem; align-items: center; }
-.ing-row input { min-width: 0; }
+.ing-row { display: grid; grid-template-columns: 5rem 6rem 1fr auto; gap: 0.4rem; align-items: center; }
+.ing-row input, .ing-row select { min-width: 0; }
+select.placeholder { color: var(--muted); }
+select.placeholder option { color: var(--text); }
+.convert-hint { grid-column: 1 / -1; margin: -0.1rem 0 0.2rem; font-size: 0.85rem; color: var(--muted); display: flex; gap: 0.5rem; align-items: baseline; }
 .step-row { display: grid; grid-template-columns: 1.75rem 1fr auto; gap: 0.4rem; align-items: start; }
 .step-num { padding-top: 0.6rem; font-weight: 700; color: var(--accent); }
 .row-actions { display: flex; gap: 0.15rem; }
@@ -174,7 +177,7 @@ fieldset > button { align-self: flex-start; }
 @media (max-width: 560px) {
   .page { padding: 0.75rem; }
   .topbar nav { gap: 0.75rem; font-size: 0.95rem; }
-  .ing-row { grid-template-columns: 4.5rem 4.5rem 1fr; }
+  .ing-row { grid-template-columns: 4.5rem 5.5rem 1fr; }
   .ing-row .row-actions { grid-column: 1 / -1; justify-content: flex-end; }
   .step-row { grid-template-columns: 1.5rem 1fr; }
   .step-row .row-actions { grid-column: 2; justify-content: flex-end; }

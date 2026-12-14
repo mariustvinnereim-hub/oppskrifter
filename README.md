@@ -10,6 +10,7 @@ A family recipe app (shopping lists to come). React + Vite frontend, Supabase fo
 - Add a recipe's ingredients (scaled) to a list; same items are merged.
 - Import recipes from links (schema.org data, e.g. matprat.no), favourites and ratings, prep/cook time filter, cooking mode with screen kept on, copy others' recipes, print, read-only share links.
 - Week plan (Ukemeny) per household: put a dinner on a day and drag its bottom edge (or tap it and use +1 day) so it lasts several days; servings per day × days; add the week's dinners to a shopping list with duplicates combined. Needs `supabase/migrations/005_meal_plan.sql`.
+- Units are picked from a dropdown (g, hg, kg, ml, dl, l, ss, ts, kopp, stk, fedd …). US units (lb, oz, fl oz, cup, pint, quart, gallon) are converted to metric as you pick them or import a recipe, with an undo hint; cups of flour, sugar, melis, butter and oats become grams. °F and inches in steps become °C and cm. Run `supabase/migrations/007_unit_dropdown.sql` to tidy up units in existing recipes.
 - Profile: display name, default servings (starts at 6, used to scale recipes and for new recipes), language (Norsk/English), password.
 
 ## Preview without a backend
